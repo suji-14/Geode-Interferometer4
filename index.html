@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Geode Interferometer — Phase VI: Wave Interference</title>
+  <title>Geode Interferometer — Phase VII: Destructive Ripples</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -14,7 +14,7 @@
         <span class="brand-gem" aria-hidden="true"></span>
         <div>
           <h1 class="brand-title">Geode Interferometer</h1>
-          <p class="brand-subtitle">Phase VI · <span id="chamber-name">Resonance Entry</span></p>
+          <p class="brand-subtitle">Phase VII · <span id="chamber-name">Resonance Entry</span></p>
         </div>
       </div>
 
@@ -24,6 +24,7 @@
         <button class="hud-btn chamber-btn" data-chamber="2" title="Chamber III: Heart of the Geode">III</button>
         <button class="hud-btn chamber-btn" data-chamber="3" title="Chamber IV: Prism Fork">IV</button>
         <button class="hud-btn chamber-btn" data-chamber="4" title="Chamber V: Null Junction (Interference)">V</button>
+        <button class="hud-btn chamber-btn" data-chamber="5" title="Chamber VI: Ripple Breach (Destructive Ripples)">VI</button>
       </div>
 
       <section class="metrics-strip" aria-label="Arena telemetry">
@@ -42,6 +43,10 @@
         <div class="metric-chip">
           <span class="metric-label">Cancel</span>
           <span class="metric-value metric-rose" id="metric-cancel">0</span>
+        </div>
+        <div class="metric-chip">
+          <span class="metric-label">Ripples</span>
+          <span class="metric-value metric-rose" id="metric-ripples">0</span>
         </div>
         <div class="metric-chip">
           <span class="metric-label">Moves</span>
@@ -82,6 +87,7 @@
             <li><span class="swatch swatch-dampener"></span>Dampener Barrier</li>
             <li><span class="swatch swatch-boost"></span>In-Phase Boost (⊕)</li>
             <li><span class="swatch swatch-cancel"></span>Anti-Phase Cancel (⊘)</li>
+            <li><span class="swatch swatch-ripple"></span>Destructive Ripple</li>
             <li><span class="swatch swatch-socket"></span>Rune Socket</li>
           </ul>
         </div>
@@ -201,6 +207,7 @@
   <script src="js/levels.js"></script>
   <script src="js/waves.js"></script>
   <script src="js/interference.js"></script>
+  <script src="js/ripples.js"></script>
   <script src="js/renderer.js"></script>
   <script src="js/game.js"></script>
 </body>

@@ -13,6 +13,7 @@
   const renderer = new CaveRenderer(canvas);
   const waveSystem = new WaveSystem();
   const interferenceSystem = new InterferenceSystem();
+  const rippleSystem = new RippleSystem();
   const audio = new CrystalAudio();
 
   // Layout & HUD elements
@@ -22,6 +23,7 @@
   const elBarriersCount = document.getElementById('metric-barriers');
   const elSplittersCount = document.getElementById('metric-splitters');
   const elCancelCount = document.getElementById('metric-cancel');
+  const elRipplesCount = document.getElementById('metric-ripples');
   const elMovesCount = document.getElementById('metric-moves');
   const elWavesCount = document.getElementById('metric-waves');
   const elLinks = document.getElementById('metric-links');
@@ -83,6 +85,7 @@
     nextPlacedUid: 1,
     waveSystem,
     interferenceSystem,
+    rippleSystem,
     dragState: {
       active: false,
       pending: false,
@@ -104,6 +107,7 @@
       phase: n.phase !== undefined ? n.phase : 0,
       incomingPhases: [],
       cancelled: false,
+      disruptTimer: 0,
       energized: n.type === 'emitter',
       hitPower: 0,
       placed: false,
@@ -133,6 +137,7 @@
 
     waveSystem.initChamber(state.chamber);
     interferenceSystem.initChamber(state.chamber);
+    rippleSystem.initChamber(state.chamber);
 
     elChamberName.textContent = state.chamber.name;
     document.querySelectorAll('.chamber-btn').forEach((btn) => {
@@ -450,6 +455,8 @@
           ignoreId: n.id,
           depth: 0,
           phase: n.x * 0.013,
+          fromSplitter: false,
+          sourceNodeId: n.id,
         });
       }
     }
@@ -478,6 +485,8 @@
         phaseDeg: ray.phaseDeg,
         hitWall: hit.hitType === 'wall',
         hitKind: hit.hitKind,
+        fromSplitter: Boolean(ray.fromSplitter),
+        sourceNodeId: ray.sourceNodeId,
       });
 
       if (hit.hitType === 'node' && hit.hitNode) {
@@ -505,6 +514,8 @@
             ignoreId: target.id,
             depth: ray.depth + 1,
             phase: ray.phase + 1.2,
+            fromSplitter: false,
+            sourceNodeId: target.id,
           });
         } else if (target.type === 'amplifier') {
           queue.push({
@@ -517,6 +528,8 @@
             ignoreId: target.id,
             depth: ray.depth + 1,
             phase: ray.phase + 0.8,
+            fromSplitter: false,
+            sourceNodeId: target.id,
           });
         } else if (target.type === 'splitter') {
           const splitCfg = U.getSplitConfig(target.splitMode);
@@ -532,6 +545,8 @@
             ignoreId: target.id,
             depth: ray.depth + 1,
             phase: ray.phase + 0.5,
+            fromSplitter: true,
+            sourceNodeId: target.id,
           });
           queue.push({
             ox: target.x,
@@ -543,26 +558,35 @@
             ignoreId: target.id,
             depth: ray.depth + 1,
             phase: ray.phase + 2.1,
+            fromSplitter: true,
+            sourceNodeId: target.id,
           });
         }
       }
     }
 
-    // Evaluate phase cancellation / amplification at every collector struck by 2+ waves
+    // Evaluate phase cancellation / ripple disruption at every collector
     for (const n of state.nodes) {
-      if (n.type === 'collector' && n.incomingPhases.length >= 2) {
-        let sumX = 0;
-        let sumY = 0;
-        for (const deg of n.incomingPhases) {
-          const r = U.degToRad(deg);
-          sumX += Math.cos(r);
-          sumY += Math.sin(r);
-        }
-        const netMag = Math.hypot(sumX, sumY);
-        if (netMag < 0.35) {
-          n.cancelled = true;
+      if (n.type === 'collector') {
+        if (n.disruptTimer && n.disruptTimer > 0) {
           n.energized = false;
           n.hitPower = 0;
+          continue;
+        }
+        if (n.incomingPhases.length >= 2) {
+          let sumX = 0;
+          let sumY = 0;
+          for (const deg of n.incomingPhases) {
+            const r = U.degToRad(deg);
+            sumX += Math.cos(r);
+            sumY += Math.sin(r);
+          }
+          const netMag = Math.hypot(sumX, sumY);
+          if (netMag < 0.35) {
+            n.cancelled = true;
+            n.energized = false;
+            n.hitPower = 0;
+          }
         }
       }
     }
@@ -641,12 +665,14 @@
   function syncHud() {
     const waveStats = waveSystem.getStats();
     const interStats = interferenceSystem.getStats(state.interferences);
+    const rippleStats = rippleSystem.getStats();
     const activeSplitters = state.nodes.filter((n) => n.type === 'splitter' && n.energized).length;
     const totalSplitters = state.nodes.filter((n) => n.type === 'splitter').length;
     elNodesCount.textContent = String(state.nodes.length);
     elBarriersCount.textContent = String(state.chamber.barriers.length);
     elSplittersCount.textContent = `${activeSplitters}/${totalSplitters}`;
     elCancelCount.textContent = String(interStats.destructive);
+    elRipplesCount.textContent = rippleStats.hasRipples ? `${rippleStats.active}/${rippleStats.cancelled}` : '0';
     elMovesCount.textContent = String(state.moves);
     elWavesCount.textContent = String(waveStats.totalEntities);
     elLinks.textContent = `${state.connectedCollectors} / ${state.totalCollectors}`;
@@ -685,7 +711,10 @@
       elInspectorDot.style.color = node.cancelled ? COLOR_MAP.rose : node.color;
       elInspectorTitle.textContent = node.label;
       if (node.type === 'collector') {
-        if (node.cancelled) {
+        if (node.disruptTimer && node.disruptTimer > 0) {
+          elInspectorHint.textContent = 'Disrupted by a Destructive Ripple! Place or move a Wave Splitter across the fault channel to cancel incoming ripples.';
+          elInspectorMeta.textContent = `ROLE: COLLECTOR · BREACHED (${node.disruptTimer.toFixed(1)}s)`;
+        } else if (node.cancelled) {
           elInspectorHint.textContent = 'Opposing 180° waves cancelled each other here! Flip one emitter phase (P) to unlock.';
           elInspectorMeta.textContent = 'ROLE: COLLECTOR · CANCELLED (⊘)';
         } else {
@@ -1175,6 +1204,16 @@
       }
     }
 
+    // Age collector ripple disruption timers
+    let recoveryNeeded = false;
+    for (const n of state.nodes) {
+      if (n.type === 'collector' && n.disruptTimer > 0) {
+        n.disruptTimer = Math.max(0, n.disruptTimer - dt);
+        if (n.disruptTimer === 0) recoveryNeeded = true;
+      }
+    }
+    if (recoveryNeeded) recomputeBeams(false);
+
     waveSystem.update(dt, state.nodes, (x, y, color, count) => {
       renderer.spawnSparks(x, y, color, count);
     });
@@ -1186,6 +1225,21 @@
         audio.playInterference(false);
       }
     });
+    rippleSystem.update(dt, waveSystem.speedMultiplier, state.nodes, state.beamSegments, {
+      onCancel: (x, y) => {
+        renderer.spawnSparks(x, y, COLOR_MAP.cyan, 14);
+        audio.playRippleCancel();
+      },
+      onBreach: (x, y, targetId) => {
+        renderer.spawnSparks(x, y, '#ff3b6b', 18);
+        audio.playRippleBreach();
+        const target = state.nodes.find((n) => n.id === targetId);
+        if (target) {
+          target.disruptTimer = 4.2;
+          recomputeBeams(false);
+        }
+      },
+    });
     renderer.updateParticles(dt);
     renderer.render(state, elapsed);
 
@@ -1193,6 +1247,8 @@
     if (hudTick >= 0.25) {
       hudTick = 0;
       elWavesCount.textContent = String(waveSystem.getStats().totalEntities);
+      const rs = rippleSystem.getStats();
+      elRipplesCount.textContent = rs.hasRipples ? `${rs.active}/${rs.cancelled}` : '0';
     }
 
     requestAnimationFrame(frame);

@@ -300,6 +300,13 @@ body {
   box-shadow: 0 0 6px rgba(255, 92, 138, 0.65);
 }
 
+.swatch-ripple {
+  background: radial-gradient(circle, #ffd0df 0%, #ff3b6b 65%, transparent 100%);
+  border: 1.5px solid #ff7aa0;
+  border-radius: 50%;
+  box-shadow: 0 0 8px rgba(255, 59, 107, 0.8);
+}
+
 .inspector-panel {
   flex: 1;
   min-height: 0;

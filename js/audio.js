@@ -150,6 +150,15 @@
         this.playChime(783.99, 0.12, 0.42);
       }
     }
+
+    playRippleCancel() {
+      this.playChime(587.33, 0.15, 0.26);
+      setTimeout(() => this.playChime(880.0, 0.13, 0.34), 40);
+    }
+
+    playRippleBreach() {
+      this.playChime(146.83, 0.2, 0.45);
+    }
   }
 
   global.CrystalAudio = CrystalAudio;

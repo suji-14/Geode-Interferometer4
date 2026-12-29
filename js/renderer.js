@@ -1046,37 +1046,39 @@
 
       if (node.type === 'collector') {
         const cancelled = Boolean(node.cancelled);
+        const disrupted = Boolean(node.disruptTimer && node.disruptTimer > 0);
+        const impaired = cancelled || disrupted;
         ctx.beginPath();
         ctx.arc(0, 0, 24, 0, Math.PI * 2);
-        ctx.fillStyle = cancelled
+        ctx.fillStyle = impaired
           ? 'rgba(26, 8, 18, 0.9)'
           : powered
             ? U.rgba(node.color, 0.26)
             : '#0c1327';
         ctx.fill();
-        ctx.lineWidth = cancelled ? 2.6 : powered ? 2.8 : 1.8;
-        ctx.strokeStyle = cancelled ? COLOR_MAP.rose : powered ? U.rgba('#e9ffff', 0.92) : U.rgba(node.color, 0.56);
-        if (cancelled) ctx.setLineDash([5, 4]);
+        ctx.lineWidth = impaired ? 2.6 : powered ? 2.8 : 1.8;
+        ctx.strokeStyle = impaired ? COLOR_MAP.rose : powered ? U.rgba('#e9ffff', 0.92) : U.rgba(node.color, 0.56);
+        if (impaired) ctx.setLineDash([5, 4]);
         ctx.stroke();
         ctx.setLineDash([]);
 
         ctx.save();
-        ctx.rotate(time * (cancelled ? -0.3 : powered ? 1.1 : 0.25));
+        ctx.rotate(time * (impaired ? -0.35 : powered ? 1.1 : 0.25));
         for (let i = 0; i < 6; i++) {
           ctx.save();
           ctx.rotate((i / 6) * Math.PI * 2);
           this.drawCrystalShard(
             ctx,
-            cancelled ? 15 : powered ? 22 : 16,
+            impaired ? 15 : powered ? 22 : 16,
             powered ? 9 : 7,
-            cancelled ? '#6b223b' : node.color,
-            cancelled ? 0.2 : powered ? 1.4 : 0.4
+            impaired ? '#6b223b' : node.color,
+            impaired ? 0.2 : powered ? 1.4 : 0.4
           );
           ctx.restore();
         }
         ctx.restore();
 
-        if (cancelled) {
+        if (impaired) {
           ctx.beginPath();
           ctx.moveTo(-9, 0);
           ctx.lineTo(9, 0);
@@ -1089,7 +1091,7 @@
           ctx.font = '700 9px "Cascadia Code", ui-monospace, monospace';
           ctx.textAlign = 'center';
           ctx.fillStyle = 'rgba(255, 130, 168, 0.96)';
-          ctx.fillText('CANCELLED · 180°', 0, -34);
+          ctx.fillText(disrupted ? 'BREACHED · RIPPLE' : 'CANCELLED · 180°', 0, -34);
         } else {
           const cg = ctx.createRadialGradient(0, 0, 0, 0, 0, powered ? 14 : 9);
           cg.addColorStop(0, powered ? '#ffffff' : U.rgba(node.color, 0.6));
@@ -1311,6 +1313,7 @@
         resonanceRatio,
         waveSystem,
         interferenceSystem,
+        rippleSystem,
         dragState,
       } = state;
 
@@ -1360,6 +1363,11 @@
       // 6b. Opposing dual-wave interference channels & cancellation nodes
       if (interferenceSystem) {
         interferenceSystem.render(ctx, time, waveSystem ? waveSystem.speedMultiplier : 1.0);
+      }
+
+      // 6c. Destructive fault ripples traveling toward targets
+      if (rippleSystem) {
+        rippleSystem.render(ctx, time);
       }
 
       // 7. Strategic barriers (stone walls & damping crystal shields)

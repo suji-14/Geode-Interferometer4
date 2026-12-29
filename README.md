@@ -1,6 +1,13 @@
-# Geode Interferometer — Phase VI: Wave Interference System
+# Geode Interferometer — Phase VII: Destructive Ripples
 
 A 2D strategy/puzzle game environment built with **HTML5 Canvas**, **CSS3**, and vanilla **JavaScript** (zero build tools or external dependencies).
+
+## Phase VII Highlights (Destructive Ripples)
+- **Dedicated `RippleSystem` Engine** (`js/ripples.js`): Spawns crimson spiked **Destructive Ripples** that travel down hazard fault channels (`R1`, `R2`) toward target Collector Geodes.
+- **Wave Splitter Interception**: Players must place or move **Wave Splitters** so their outgoing split beams sweep across the fault channels, cancelling destructive ripples mid-flight with a cyan `CANCELLED` burst before they reach the targets.
+- **Target Breach & Recovery**: Uncancelled ripples temporarily disrupt the target Collector Geode (`BREACHED · RIPPLE`), dropping its resonance until incoming ripples are intercepted.
+- **Chamber VI — *Ripple Breach***: Dedicated defense puzzle featuring dual fault channels (`R1`, `R2`) targeting `c1` and `c2`. Place or move Wave Splitters onto the rune sockets at `(520, 280)` and `(520, 440)` to both sustain the geodes and cancel every destructive ripple.
+- **Live Telemetry**: Added a top-bar **`Ripples`** metric (`active/cancelled`) and **`Destructive Ripple`** legend swatch.
 
 ## Phase VI Highlights (Wave Interference & Cancellation)
 - **Dedicated `InterferenceSystem` Engine** (`js/interference.js`): Simulates two opposing waves entering opposite ends of narrow channels and meeting cleanly at the center junction (`t = 0.5`).
