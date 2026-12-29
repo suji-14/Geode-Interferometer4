@@ -1,28 +1,36 @@
 /**
- * Geode Interferometer — Phase I controller & real-time optical beam tracer.
+ * Geode Interferometer — Phase II controller.
+ * Manages single-screen layout telemetry, barrier collisions, wave channel
+ * optical ray-tracing, target readout panel, and user interactions.
  */
 (function () {
   'use strict';
 
   const U = window.GeodeUtils;
-  const { CHAMBERS, WORLD_W, WORLD_H, COLOR_MAP } = window.GeodeLevels;
+  const { CHAMBERS, COLOR_MAP } = window.GeodeLevels;
 
   const canvas = document.getElementById('cave-canvas');
   const renderer = new CaveRenderer(canvas);
   const audio = new CrystalAudio();
 
-  // HUD elements
+  // Layout & HUD elements
+  const elWorkspace = document.getElementById('play-workspace');
   const elChamberName = document.getElementById('chamber-name');
+  const elNodesCount = document.getElementById('metric-nodes');
+  const elBarriersCount = document.getElementById('metric-barriers');
   const elLinks = document.getElementById('metric-links');
   const elResonance = document.getElementById('metric-resonance');
   const elShards = document.getElementById('metric-shards');
-  const elInspector = document.getElementById('inspector-badge');
+  const elInspectorCard = document.getElementById('inspector-card');
   const elInspectorDot = document.getElementById('inspector-dot');
   const elInspectorTitle = document.getElementById('inspector-title');
   const elInspectorHint = document.getElementById('inspector-hint');
+  const elInspectorMeta = document.getElementById('inspector-meta');
   const elHarmonyBanner = document.getElementById('harmony-banner');
   const elHarmonyTitle = document.getElementById('harmony-title');
+  const elBtnGrid = document.getElementById('btn-grid');
   const elBtnChannels = document.getElementById('btn-channels');
+  const elBtnLegend = document.getElementById('btn-legend');
   const elBtnAudio = document.getElementById('btn-audio');
   const elBtnNext = document.getElementById('btn-next-chamber');
   const elBtnDismiss = document.getElementById('btn-dismiss-banner');
@@ -39,9 +47,12 @@
     sockets: [],
     shards: 0,
     mode: 'rotate',
-    showChannels: false,
+    showGrid: true,
+    showChannels: true,
+    showLegend: true,
     selectedId: null,
     hoverId: null,
+    hoverBarrierId: null,
     hoverSocketIdx: -1,
     beamSegments: [],
     interferences: [],
@@ -71,6 +82,7 @@
     state.shards = state.chamber.shards;
     state.selectedId = null;
     state.hoverId = null;
+    state.hoverBarrierId = null;
     state.hoverSocketIdx = -1;
     state.harmonized = false;
     state.bannerDismissed = false;
@@ -93,6 +105,23 @@
     updateCursor();
   }
 
+  function toggleGrid() {
+    state.showGrid = !state.showGrid;
+    elBtnGrid.classList.toggle('active', state.showGrid);
+  }
+
+  function toggleChannels() {
+    state.showChannels = !state.showChannels;
+    elBtnChannels.classList.toggle('active', state.showChannels);
+  }
+
+  function toggleLegend() {
+    state.showLegend = !state.showLegend;
+    elBtnLegend.classList.toggle('active', state.showLegend);
+    elWorkspace.classList.toggle('legend-collapsed', !state.showLegend);
+    requestAnimationFrame(() => renderer.resize());
+  }
+
   function updateCursor() {
     if (state.mode === 'place' && state.hoverSocketIdx >= 0 && state.shards > 0) {
       canvas.style.cursor = 'copy';
@@ -105,17 +134,21 @@
       } else {
         canvas.style.cursor = 'default';
       }
+    } else if (state.hoverBarrierId) {
+      canvas.style.cursor = 'help';
     } else {
       canvas.style.cursor = 'default';
     }
   }
 
   /**
-   * Trace a single ray against cave contour walls, pillars, and crystal nodes.
+   * Trace a single ray against cave contour walls, basalt pillars,
+   * strategic barriers (stone / dampener), and crystal nodes.
    */
   function castRay(ox, oy, dx, dy, ignoreId) {
     let bestT = 1800;
     let hitType = 'wall';
+    let hitKind = 'wall';
     let hitNode = null;
 
     // 1. Cave contour walls
@@ -127,27 +160,41 @@
       if (t !== null && t < bestT) {
         bestT = t;
         hitType = 'wall';
+        hitKind = 'cave';
         hitNode = null;
       }
     }
 
-    // 2. Interior basalt pillars
+    // 2. Corner basalt pillars
     for (const p of state.chamber.pillars) {
       const t = U.rayCircleIntersect(ox, oy, dx, dy, p.x, p.y, p.r, 4);
       if (t !== null && t < bestT) {
         bestT = t;
         hitType = 'wall';
+        hitKind = 'stone';
         hitNode = null;
       }
     }
 
-    // 3. Crystal nodes
+    // 3. Strategic Barriers (stone divider walls & dampener shields)
+    for (const b of state.chamber.barriers) {
+      const t = U.rayBarrierIntersect(ox, oy, dx, dy, b, 4);
+      if (t !== null && t < bestT) {
+        bestT = t;
+        hitType = 'wall';
+        hitKind = b.kind;
+        hitNode = null;
+      }
+    }
+
+    // 4. Crystal nodes
     for (const node of state.nodes) {
       if (node.id === ignoreId) continue;
       const t = U.rayCircleIntersect(ox, oy, dx, dy, node.x, node.y, NODE_BEAM_RADIUS, 6);
       if (t !== null && t < bestT) {
         bestT = t;
         hitType = 'node';
+        hitKind = node.type;
         hitNode = node;
       }
     }
@@ -157,6 +204,7 @@
       y: oy + dy * bestT,
       t: bestT,
       hitType,
+      hitKind,
       hitNode,
     };
   }
@@ -209,6 +257,7 @@
         power: ray.power,
         phase: ray.phase,
         hitWall: hit.hitType === 'wall',
+        hitKind: hit.hitKind,
       });
 
       if (hit.hitType === 'node' && hit.hitNode) {
@@ -272,7 +321,7 @@
       }
     }
 
-    // Detect clean beam-beam crossings for luminous interference rings
+    // Beam-beam interference crossings
     const interferences = [];
     for (let i = 0; i < segments.length; i++) {
       for (let j = i + 1; j < segments.length; j++) {
@@ -280,7 +329,6 @@
         const b = segments[j];
         const hit = U.segmentSegmentIntersect(a.x1, a.y1, a.x2, a.y2, b.x1, b.y1, b.x2, b.y2);
         if (!hit) continue;
-        // Skip crossings that occur right on top of a crystal node
         const nearNode = state.nodes.some((n) => U.dist(n.x, n.y, hit.x, hit.y) < 26);
         if (nearNode) continue;
         interferences.push({
@@ -296,7 +344,6 @@
     state.beamSegments = segments;
     state.interferences = interferences;
 
-    // Telemetry & win detection
     const collectors = state.nodes.filter((n) => n.type === 'collector');
     const energizedCollectors = collectors.filter((n) => n.energized);
     state.totalCollectors = collectors.length;
@@ -304,7 +351,10 @@
 
     const poweredRatio = state.totalCollectors > 0 ? state.connectedCollectors / state.totalCollectors : 0;
     const interferenceBonus = Math.min(0.18, interferences.length * 0.06);
-    state.resonanceRatio = Math.min(1, poweredRatio * 0.85 + interferenceBonus + (energizedCollectors.length > 0 ? 0.1 : 0));
+    state.resonanceRatio = Math.min(
+      1,
+      poweredRatio * 0.85 + interferenceBonus + (energizedCollectors.length > 0 ? 0.1 : 0)
+    );
 
     if (!silent) {
       let newlyLocked = false;
@@ -339,36 +389,75 @@
   }
 
   function syncHud() {
+    elNodesCount.textContent = String(state.nodes.length);
+    elBarriersCount.textContent = String(state.chamber.barriers.length);
     elLinks.textContent = `${state.connectedCollectors} / ${state.totalCollectors}`;
     elResonance.textContent = `${Math.round(state.resonanceRatio * 100)}%`;
     elShards.textContent = String(state.shards);
 
-    if (state.hoverId) {
-      const node = state.nodes.find((n) => n.id === state.hoverId);
+    const activeNodeId = state.hoverId || state.selectedId;
+    if (activeNodeId) {
+      const node = state.nodes.find((n) => n.id === activeNodeId);
       if (node) {
-        elInspector.classList.remove('hidden');
+        elInspectorCard.classList.add('active');
         elInspectorDot.style.background = node.color;
         elInspectorDot.style.color = node.color;
         elInspectorTitle.textContent = node.label;
         if (node.type === 'collector') {
-          elInspectorHint.textContent = node.energized ? 'Resonating' : 'Awaiting beam';
+          elInspectorHint.textContent = node.energized
+            ? 'Core energized and locked into chamber resonance.'
+            : 'Route a wave beam around barriers to activate this geode.';
+          elInspectorMeta.textContent = `ROLE: COLLECTOR · ${node.energized ? 'LOCKED' : 'IDLE'}`;
         } else if (state.mode === 'remove' && !node.fixed) {
-          elInspectorHint.textContent = 'Click to reclaim +1 shard';
+          elInspectorHint.textContent = 'Click to reclaim this placed prism (+1 shard).';
+          elInspectorMeta.textContent = `ANGLE: ${Math.round(node.angle)}° · REMOVABLE`;
         } else {
-          elInspectorHint.textContent = `${Math.round(U.normAngle(U.degToRad(node.angle)) * (180 / Math.PI))}° · Click to rotate`;
+          elInspectorHint.textContent = 'Click to rotate +45°, Right-Click or Q/E to counter-rotate.';
+          const deg = Math.round(U.normAngle(U.degToRad(node.angle)) * (180 / Math.PI));
+          elInspectorMeta.textContent = `ROLE: ${node.type.toUpperCase()} · ${deg}°`;
         }
         return;
       }
-    } else if (state.hoverSocketIdx >= 0 && state.mode === 'place') {
-      elInspector.classList.remove('hidden');
+    }
+
+    if (state.hoverBarrierId) {
+      const b = state.chamber.barriers.find((x) => x.id === state.hoverBarrierId);
+      if (b) {
+        elInspectorCard.classList.add('active');
+        const col = b.kind === 'dampener' ? COLOR_MAP.rose : '#7fa2d4';
+        elInspectorDot.style.background = col;
+        elInspectorDot.style.color = col;
+        elInspectorTitle.textContent = b.label;
+        elInspectorHint.textContent =
+          b.kind === 'dampener'
+            ? 'Crystalline shield absorbs incoming wave energy on contact.'
+            : 'Dense basalt wall blocks wave channels. Route around it.';
+        elInspectorMeta.textContent = `TYPE: ${b.kind.toUpperCase()} BARRIER`;
+        return;
+      }
+    }
+
+    if (state.hoverSocketIdx >= 0) {
+      elInspectorCard.classList.add('active');
       elInspectorDot.style.background = COLOR_MAP.cyan;
       elInspectorDot.style.color = COLOR_MAP.cyan;
       elInspectorTitle.textContent = 'Empty Rune Socket';
-      elInspectorHint.textContent = state.shards > 0 ? 'Click to place prism (-1 shard)' : 'No shards left';
+      elInspectorHint.textContent =
+        state.mode === 'place'
+          ? state.shards > 0
+            ? 'Click to place a rotatable Quartz Deflector (-1 shard).'
+            : 'No prism shards left. Reclaim a placed prism first.'
+          : 'Switch to Place Prism mode (2) to mount a new crystal node here.';
+      elInspectorMeta.textContent = `SHARDS AVAILABLE: ${state.shards}`;
       return;
     }
 
-    elInspector.classList.add('hidden');
+    elInspectorCard.classList.remove('active');
+    elInspectorDot.style.background = COLOR_MAP.cyan;
+    elInspectorDot.style.color = COLOR_MAP.cyan;
+    elInspectorTitle.textContent = 'Play Area Ready';
+    elInspectorHint.textContent = 'Hover or select any crystal node, barrier, or rune socket inside the arena.';
+    elInspectorMeta.textContent = `${state.chamber.channels.length} CHANNELS · ${state.interferences.length} CROSSINGS`;
   }
 
   function rotateNode(node, deltaDeg) {
@@ -436,6 +525,12 @@
         return { type: 'socket', index: i };
       }
     }
+    for (const b of state.chamber.barriers) {
+      const d = U.pointToSegmentDistance(wx, wy, b.x1, b.y1, b.x2, b.y2);
+      if (d <= (b.thickness || 24) * 0.5 + 8) {
+        return { type: 'barrier', barrier: b };
+      }
+    }
     return null;
   }
 
@@ -444,12 +539,13 @@
     return renderer.screenToWorld(evt.clientX - rect.left, evt.clientY - rect.top);
   }
 
-  // Pointer events
+  // Pointer handlers
   canvas.addEventListener('pointermove', (evt) => {
     const pt = getPointerWorld(evt);
     const hit = hitTest(pt.x, pt.y);
     state.hoverId = hit && hit.type === 'node' ? hit.node.id : null;
     state.hoverSocketIdx = hit && hit.type === 'socket' ? hit.index : -1;
+    state.hoverBarrierId = hit && hit.type === 'barrier' ? hit.barrier.id : null;
     updateCursor();
     syncHud();
   });
@@ -457,6 +553,7 @@
   canvas.addEventListener('pointerleave', () => {
     state.hoverId = null;
     state.hoverSocketIdx = -1;
+    state.hoverBarrierId = null;
     updateCursor();
     syncHud();
   });
@@ -492,12 +589,12 @@
       return;
     }
 
-    // Default rotate mode
     if (hit && hit.type === 'node') {
       state.selectedId = hit.node.id;
       rotateNode(hit.node, evt.shiftKey ? -45 : 45);
     } else {
       state.selectedId = null;
+      syncHud();
     }
   });
 
@@ -517,12 +614,15 @@
     { passive: false }
   );
 
-  // Keyboard controls
+  // Keyboard shortcuts
   window.addEventListener('keydown', (evt) => {
     const k = evt.key.toLowerCase();
     if (k === '1') return setMode('rotate');
     if (k === '2') return setMode('place');
     if (k === '3') return setMode('remove');
+    if (k === 'g') return toggleGrid();
+    if (k === 'c') return toggleChannels();
+    if (k === 'l') return toggleLegend();
     if (k === 'r') return loadChamber(state.chamberIndex);
     if (k === 'm') {
       const on = audio.toggle();
@@ -544,34 +644,23 @@
     }
   });
 
-  // Toolbar bindings
+  // Dock & header controls
   document.querySelectorAll('[data-mode]').forEach((btn) => {
     btn.addEventListener('click', () => setMode(btn.dataset.mode));
   });
-
   document.querySelectorAll('.chamber-btn').forEach((btn) => {
     btn.addEventListener('click', () => loadChamber(Number(btn.dataset.chamber)));
   });
-
-  elBtnChannels.addEventListener('click', () => {
-    state.showChannels = !state.showChannels;
-    elBtnChannels.classList.toggle('active', state.showChannels);
-  });
-
-  document.getElementById('btn-reset').addEventListener('click', () => {
-    loadChamber(state.chamberIndex);
-  });
-
+  elBtnGrid.addEventListener('click', toggleGrid);
+  elBtnChannels.addEventListener('click', toggleChannels);
+  elBtnLegend.addEventListener('click', toggleLegend);
+  document.getElementById('btn-reset').addEventListener('click', () => loadChamber(state.chamberIndex));
   elBtnAudio.addEventListener('click', () => {
     const on = audio.toggle();
     elBtnAudio.textContent = on ? 'Sound: On' : 'Sound: Off';
     elBtnAudio.classList.toggle('active', on);
   });
-
-  elBtnNext.addEventListener('click', () => {
-    loadChamber((state.chamberIndex + 1) % CHAMBERS.length);
-  });
-
+  elBtnNext.addEventListener('click', () => loadChamber((state.chamberIndex + 1) % CHAMBERS.length));
   elBtnDismiss.addEventListener('click', () => {
     state.bannerDismissed = true;
     elHarmonyBanner.classList.add('hidden');
@@ -579,7 +668,7 @@
 
   window.addEventListener('resize', () => renderer.resize());
 
-  // Main animation loop
+  // Main render loop
   let lastTime = performance.now();
   let elapsed = 0;
 
@@ -588,7 +677,6 @@
     lastTime = now;
     elapsed += dt;
 
-    // Smooth rotational easing for crystal visuals
     for (const n of state.nodes) {
       const diff = U.angleDiff(U.degToRad(n.visualAngle), U.degToRad(n.angle)) * (180 / Math.PI);
       if (Math.abs(diff) > 0.1) {
@@ -603,7 +691,6 @@
     requestAnimationFrame(frame);
   }
 
-  // Boot
   renderer.resize();
   loadChamber(0);
   requestAnimationFrame(frame);

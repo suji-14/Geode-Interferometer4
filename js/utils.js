@@ -151,6 +151,53 @@
   }
 
   /**
+   * Shortest distance from point (px, py) to segment (x1, y1)-(x2, y2).
+   */
+  function pointToSegmentDistance(px, py, x1, y1, x2, y2) {
+    const sx = x2 - x1;
+    const sy = y2 - y1;
+    const lenSq = sx * sx + sy * sy;
+    if (lenSq < 1e-6) return Math.hypot(px - x1, py - y1);
+    const t = clamp(((px - x1) * sx + (py - y1) * sy) / lenSq, 0, 1);
+    const cx = x1 + t * sx;
+    const cy = y1 + t * sy;
+    return Math.hypot(px - cx, py - cy);
+  }
+
+  /**
+   * Intersect ray (ox, oy) + t*(dx, dy) with a thick capsule barrier segment.
+   * Returns smallest positive t >= minT or null.
+   */
+  function rayBarrierIntersect(ox, oy, dx, dy, barrier, minT) {
+    const x1 = barrier.x1;
+    const y1 = barrier.y1;
+    const x2 = barrier.x2;
+    const y2 = barrier.y2;
+    const r = (barrier.thickness || 24) * 0.5;
+    const sx = x2 - x1;
+    const sy = y2 - y1;
+    const len = Math.hypot(sx, sy);
+    const eps = minT !== undefined ? minT : 2;
+    let bestT = null;
+
+    const consider = (t) => {
+      if (t !== null && t >= eps && (bestT === null || t < bestT)) {
+        bestT = t;
+      }
+    };
+
+    if (len > 1e-4) {
+      const nx = (-sy / len) * r;
+      const ny = (sx / len) * r;
+      consider(raySegmentIntersect(ox, oy, dx, dy, x1 + nx, y1 + ny, x2 + nx, y2 + ny, eps));
+      consider(raySegmentIntersect(ox, oy, dx, dy, x1 - nx, y1 - ny, x2 - nx, y2 - ny, eps));
+    }
+    consider(rayCircleIntersect(ox, oy, dx, dy, x1, y1, r, eps));
+    consider(rayCircleIntersect(ox, oy, dx, dy, x2, y2, r, eps));
+    return bestT;
+  }
+
+  /**
    * Sample point in polygon test (ray casting) for cave interior checks.
    */
   function pointInPolygon(px, py, pts) {
@@ -180,6 +227,8 @@
     mixHexToHex,
     rayCircleIntersect,
     raySegmentIntersect,
+    rayBarrierIntersect,
+    pointToSegmentDistance,
     segmentSegmentIntersect,
     quadPoint,
     pointInPolygon,

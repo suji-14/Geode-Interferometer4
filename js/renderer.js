@@ -1,13 +1,13 @@
 /**
- * HTML5 Canvas 2D renderer for Geode Interferometer.
- * Uses an offscreen cached static cave layer for crisp 60 FPS subterranean visuals,
- * layered additive crystal glow, faceted quartz clusters, animated ley-line channels,
- * standing-wave interferometer beams, and drifting bioluminescent dust motes.
+ * HTML5 Canvas 2D renderer for Geode Interferometer — Phase II.
+ * Renders the crystal cave surround, explicit clear playing area frame,
+ * toggleable tactical grid, animated wave channels, distinct crystal nodes,
+ * stone & dampener barriers, live interferometer beams, and ambient motes.
  */
 (function (global) {
   'use strict';
 
-  const { WORLD_W, WORLD_H, COLOR_MAP } = global.GeodeLevels;
+  const { WORLD_W, WORLD_H, PLAY_AREA, COLOR_MAP } = global.GeodeLevels;
   const U = global.GeodeUtils;
 
   class CaveRenderer {
@@ -27,7 +27,7 @@
       this.cachedChamberId = -1;
       this.motes = [];
       this.sparks = [];
-      this.initMotes(75);
+      this.initMotes(68);
     }
 
     initMotes(count) {
@@ -38,12 +38,12 @@
         this.motes.push({
           x: rand() * WORLD_W,
           y: rand() * WORLD_H,
-          vx: (rand() - 0.5) * 14,
-          vy: -6 - rand() * 14,
-          r: 1.0 + rand() * 2.4,
+          vx: (rand() - 0.5) * 12,
+          vy: -5 - rand() * 12,
+          r: 0.9 + rand() * 2.1,
           phase: rand() * Math.PI * 2,
           color: colors[Math.floor(rand() * colors.length)],
-          alpha: 0.25 + rand() * 0.55,
+          alpha: 0.22 + rand() * 0.48,
         });
       }
     }
@@ -51,16 +51,16 @@
     spawnSparks(x, y, color, count = 8) {
       for (let i = 0; i < count; i++) {
         const a = Math.random() * Math.PI * 2;
-        const sp = 35 + Math.random() * 110;
+        const sp = 35 + Math.random() * 105;
         this.sparks.push({
           x,
           y,
           vx: Math.cos(a) * sp,
           vy: Math.sin(a) * sp,
-          life: 0.35 + Math.random() * 0.4,
-          maxLife: 0.75,
+          life: 0.35 + Math.random() * 0.38,
+          maxLife: 0.73,
           color,
-          r: 1.2 + Math.random() * 2.2,
+          r: 1.2 + Math.random() * 2.0,
         });
       }
     }
@@ -115,158 +115,18 @@
       };
     }
 
-    buildStaticCave(chamber) {
-      const ctx = this.staticCtx;
-      const pal = chamber.palette;
-      const rand = U.mulberry32(chamber.seed + 77);
-
-      ctx.save();
-      ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-      ctx.clearRect(0, 0, WORLD_W, WORLD_H);
-
-      // Base abyssal background
-      const bgGrad = ctx.createRadialGradient(WORLD_W * 0.5, WORLD_H * 0.5, 40, WORLD_W * 0.5, WORLD_H * 0.5, WORLD_W * 0.62);
-      bgGrad.addColorStop(0, pal.rockMid);
-      bgGrad.addColorStop(0.58, pal.rockOuter);
-      bgGrad.addColorStop(1, pal.voidBg);
-      ctx.fillStyle = bgGrad;
-      ctx.fillRect(0, 0, WORLD_W, WORLD_H);
-
-      // Outer terraced basalt ridges (gives depth around the cavern rim)
-      for (let layer = 3; layer >= 1; layer--) {
-        const expand = layer * 28;
-        ctx.beginPath();
-        chamber.contour.forEach((p, idx) => {
-          const dx = p.x - WORLD_W * 0.5;
-          const dy = p.y - WORLD_H * 0.5;
-          const len = Math.hypot(dx, dy) || 1;
-          const px = p.x + (dx / len) * expand;
-          const py = p.y + (dy / len) * expand;
-          if (idx === 0) ctx.moveTo(px, py);
-          else ctx.lineTo(px, py);
-        });
-        ctx.closePath();
-        ctx.fillStyle = layer === 3 ? '#070a18' : layer === 2 ? '#0b1024' : '#101730';
-        ctx.fill();
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = U.rgba(pal.rimGlow, 0.06 + (3 - layer) * 0.04);
-        ctx.stroke();
-      }
-
-      // Main cavern rock cliff bevel shadow
-      ctx.save();
-      this.traceContour(ctx, chamber.contour);
-      ctx.clip();
-
-      // Floor gradient
-      const floorGrad = ctx.createRadialGradient(WORLD_W * 0.5, WORLD_H * 0.5, 40, WORLD_W * 0.5, WORLD_H * 0.5, 560);
-      floorGrad.addColorStop(0, pal.floorCenter);
-      floorGrad.addColorStop(0.68, pal.floorEdge);
-      floorGrad.addColorStop(1, '#070a16');
-      ctx.fillStyle = floorGrad;
-      ctx.fillRect(0, 0, WORLD_W, WORLD_H);
-
-      // Subtle crystalline hexagonal floor strata grid (interferometer astrolabe feel)
-      ctx.save();
-      ctx.strokeStyle = U.rgba(pal.rimGlow, 0.055);
-      ctx.lineWidth = 1;
-      for (let r = 80; r <= 520; r += 85) {
-        ctx.beginPath();
-        ctx.arc(WORLD_W * 0.5, WORLD_H * 0.5, r, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-      // Subtle radial guide lines
-      for (let i = 0; i < 12; i++) {
-        const a = (i / 12) * Math.PI * 2;
-        ctx.beginPath();
-        ctx.moveTo(WORLD_W * 0.5 + Math.cos(a) * 65, WORLD_H * 0.5 + Math.sin(a) * 65);
-        ctx.lineTo(WORLD_W * 0.5 + Math.cos(a) * 580, WORLD_H * 0.5 + Math.sin(a) * 580);
-        ctx.stroke();
-      }
-      ctx.restore();
-
-      // Rock floor cracks & faceted basalt plates
-      ctx.lineWidth = 1.2;
-      for (let i = 0; i < 28; i++) {
-        let cx = 140 + rand() * (WORLD_W - 280);
-        let cy = 90 + rand() * (WORLD_H - 180);
-        const segs = 3 + Math.floor(rand() * 4);
-        ctx.beginPath();
-        ctx.moveTo(cx, cy);
-        for (let s = 0; s < segs; s++) {
-          cx += (rand() - 0.5) * 70;
-          cy += (rand() - 0.5) * 55;
-          ctx.lineTo(cx, cy);
-        }
-        ctx.strokeStyle = `rgba(3, 6, 15, ${0.28 + rand() * 0.25})`;
-        ctx.stroke();
-      }
-
-      // Mineral dust speckles & faint embedded quartz flecks
-      for (let i = 0; i < 260; i++) {
-        const x = rand() * WORLD_W;
-        const y = rand() * WORLD_H;
-        const r = 0.7 + rand() * 1.9;
-        const bright = rand() > 0.85;
-        ctx.fillStyle = bright ? U.rgba(pal.channelGlow, 0.28) : `rgba(180, 215, 255, ${0.03 + rand() * 0.05})`;
-        ctx.beginPath();
-        ctx.arc(x, y, r, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      // Carved floor energy channel trenches (base dark groove + inner mineral tint)
-      for (const ch of chamber.channels) {
-        ctx.beginPath();
-        ctx.moveTo(ch.from[0], ch.from[1]);
-        ctx.quadraticCurveTo(ch.ctrl[0], ch.ctrl[1], ch.to[0], ch.to[1]);
-        ctx.lineCap = 'round';
-        ctx.lineWidth = 15;
-        ctx.strokeStyle = 'rgba(2, 5, 14, 0.72)';
-        ctx.stroke();
-
-        ctx.lineWidth = 7;
-        ctx.strokeStyle = pal.channelBase;
-        ctx.stroke();
-
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = U.rgba(ch.color, 0.28);
-        ctx.stroke();
-      }
-
-      // Inner cavern wall shadow for deep 3D geode recess
-      ctx.save();
-      this.traceContour(ctx, chamber.contour);
-      ctx.lineWidth = 46;
-      ctx.strokeStyle = 'rgba(2, 4, 12, 0.62)';
-      ctx.stroke();
-      ctx.lineWidth = 18;
-      ctx.strokeStyle = 'rgba(2, 4, 12, 0.85)';
-      ctx.stroke();
-      ctx.restore();
-
-      ctx.restore(); // end clip
-
-      // Glowing crystalline rim bevel along the cavern wall edge
-      this.traceContour(ctx, chamber.contour);
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = U.rgba(pal.rimGlow, 0.34);
-      ctx.stroke();
-      ctx.lineWidth = 1.4;
-      ctx.strokeStyle = U.rgba('#b5f3ff', 0.28);
-      ctx.stroke();
-
-      // Basalt stalagmite pillars inside the cavern
-      for (const p of chamber.pillars) {
-        this.drawPillar(ctx, p.x, p.y, p.r, pal.rimGlow, rand);
-      }
-
-      // Rune pedestals underneath interactive node positions
-      for (const node of chamber.nodes) {
-        this.drawPedestal(ctx, node.x, node.y, node.type === 'collector' ? 34 : 29, node.color, false);
-      }
-
-      ctx.restore();
-      this.cachedChamberId = chamber.id;
+    traceChamferRect(ctx, area) {
+      const { x, y, w, h, chamfer: c } = area;
+      ctx.beginPath();
+      ctx.moveTo(x + c, y);
+      ctx.lineTo(x + w - c, y);
+      ctx.lineTo(x + w, y + c);
+      ctx.lineTo(x + w, y + h - c);
+      ctx.lineTo(x + w - c, y + h);
+      ctx.lineTo(x + c, y + h);
+      ctx.lineTo(x, y + h - c);
+      ctx.lineTo(x, y + c);
+      ctx.closePath();
     }
 
     traceContour(ctx, pts) {
@@ -282,85 +142,413 @@
       ctx.closePath();
     }
 
+    buildStaticCave(chamber) {
+      const ctx = this.staticCtx;
+      const pal = chamber.palette;
+      const rand = U.mulberry32(chamber.seed + 77);
+
+      ctx.save();
+      ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      ctx.clearRect(0, 0, WORLD_W, WORLD_H);
+
+      // Deep outer cave rock surround
+      const bgGrad = ctx.createRadialGradient(WORLD_W * 0.5, WORLD_H * 0.5, 80, WORLD_W * 0.5, WORLD_H * 0.5, WORLD_W * 0.62);
+      bgGrad.addColorStop(0, pal.rockMid);
+      bgGrad.addColorStop(0.62, pal.rockOuter);
+      bgGrad.addColorStop(1, pal.voidBg);
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+
+      // Subtle outer cavern ridge contour lines
+      for (let layer = 2; layer >= 1; layer--) {
+        const expand = layer * 24;
+        ctx.beginPath();
+        chamber.contour.forEach((p, idx) => {
+          const dx = p.x - WORLD_W * 0.5;
+          const dy = p.y - WORLD_H * 0.5;
+          const len = Math.hypot(dx, dy) || 1;
+          const px = p.x + (dx / len) * expand;
+          const py = p.y + (dy / len) * expand;
+          if (idx === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        });
+        ctx.closePath();
+        ctx.fillStyle = layer === 2 ? 'rgba(5, 8, 18, 0.9)' : 'rgba(10, 16, 34, 0.8)';
+        ctx.fill();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = U.rgba(pal.rimGlow, layer === 1 ? 0.16 : 0.08);
+        ctx.stroke();
+      }
+
+      // Main cavern interior shadow recess
+      ctx.save();
+      this.traceContour(ctx, chamber.contour);
+      ctx.clip();
+
+      const outerFloor = ctx.createRadialGradient(WORLD_W * 0.5, WORLD_H * 0.5, 60, WORLD_W * 0.5, WORLD_H * 0.5, 640);
+      outerFloor.addColorStop(0, pal.rockMid);
+      outerFloor.addColorStop(1, '#060914');
+      ctx.fillStyle = outerFloor;
+      ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+
+      ctx.restore();
+
+      // Clear Framed Playing Area Surface (distinct lighter slate floor)
+      ctx.save();
+      this.traceChamferRect(ctx, PLAY_AREA);
+      ctx.clip();
+
+      const arenaGrad = ctx.createRadialGradient(WORLD_W * 0.5, WORLD_H * 0.5, 40, WORLD_W * 0.5, WORLD_H * 0.5, 580);
+      arenaGrad.addColorStop(0, pal.floorCenter);
+      arenaGrad.addColorStop(0.75, pal.floorEdge);
+      arenaGrad.addColorStop(1, '#090e20');
+      ctx.fillStyle = arenaGrad;
+      ctx.fillRect(PLAY_AREA.x, PLAY_AREA.y, PLAY_AREA.w, PLAY_AREA.h);
+
+      // Subtle concentric interferometer rings in center of playfield
+      ctx.strokeStyle = U.rgba(pal.rimGlow, 0.06);
+      ctx.lineWidth = 1;
+      for (let r = 90; r <= 440; r += 88) {
+        ctx.beginPath();
+        ctx.arc(WORLD_W * 0.5, WORLD_H * 0.5, r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Subtle mineral cracks on the arena floor
+      ctx.lineWidth = 1.1;
+      for (let i = 0; i < 20; i++) {
+        let cx = PLAY_AREA.x + 60 + rand() * (PLAY_AREA.w - 120);
+        let cy = PLAY_AREA.y + 45 + rand() * (PLAY_AREA.h - 90);
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        for (let s = 0; s < 3; s++) {
+          cx += (rand() - 0.5) * 60;
+          cy += (rand() - 0.5) * 48;
+          ctx.lineTo(cx, cy);
+        }
+        ctx.strokeStyle = `rgba(3, 6, 15, ${0.22 + rand() * 0.18})`;
+        ctx.stroke();
+      }
+
+      // Fine mineral flecks inside playing area
+      for (let i = 0; i < 180; i++) {
+        const x = PLAY_AREA.x + rand() * PLAY_AREA.w;
+        const y = PLAY_AREA.y + rand() * PLAY_AREA.h;
+        const bright = rand() > 0.88;
+        ctx.fillStyle = bright
+          ? U.rgba(pal.channelGlow, 0.22)
+          : `rgba(180, 215, 255, ${0.025 + rand() * 0.04})`;
+        ctx.beginPath();
+        ctx.arc(x, y, 0.7 + rand() * 1.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Recessed carved troughs for Wave Channels
+      for (const ch of chamber.channels) {
+        ctx.beginPath();
+        ctx.moveTo(ch.from[0], ch.from[1]);
+        ctx.quadraticCurveTo(ch.ctrl[0], ch.ctrl[1], ch.to[0], ch.to[1]);
+        ctx.lineCap = 'round';
+        ctx.lineWidth = 18;
+        ctx.strokeStyle = 'rgba(2, 5, 14, 0.78)';
+        ctx.stroke();
+
+        ctx.lineWidth = 10;
+        ctx.strokeStyle = pal.channelBase;
+        ctx.stroke();
+
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = U.rgba(ch.color, 0.3);
+        ctx.stroke();
+      }
+
+      // Inner recessed shadow bevel along play area boundary
+      this.traceChamferRect(ctx, PLAY_AREA);
+      ctx.lineWidth = 24;
+      ctx.strokeStyle = 'rgba(2, 5, 14, 0.5)';
+      ctx.stroke();
+
+      ctx.restore(); // end play area clip
+
+      // Crisp Glowing Play Area Perimeter Border
+      this.traceChamferRect(ctx, PLAY_AREA);
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = U.rgba(pal.rimGlow, 0.22);
+      ctx.stroke();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = U.rgba(pal.rimGlow, 0.65);
+      ctx.stroke();
+
+      // Etched scale tick marks along top & bottom edges of the playing area
+      ctx.save();
+      ctx.strokeStyle = U.rgba('#a8ecff', 0.25);
+      ctx.lineWidth = 1;
+      for (let x = PLAY_AREA.x + 80; x <= PLAY_AREA.x + PLAY_AREA.w - 80; x += 80) {
+        ctx.beginPath();
+        ctx.moveTo(x, PLAY_AREA.y);
+        ctx.lineTo(x, PLAY_AREA.y + 8);
+        ctx.moveTo(x, PLAY_AREA.y + PLAY_AREA.h);
+        ctx.lineTo(x, PLAY_AREA.y + PLAY_AREA.h - 8);
+        ctx.stroke();
+      }
+      for (let y = PLAY_AREA.y + 80; y <= PLAY_AREA.y + PLAY_AREA.h - 80; y += 80) {
+        ctx.beginPath();
+        ctx.moveTo(PLAY_AREA.x, y);
+        ctx.lineTo(PLAY_AREA.x + 8, y);
+        ctx.moveTo(PLAY_AREA.x + PLAY_AREA.w, y);
+        ctx.lineTo(PLAY_AREA.x + PLAY_AREA.w - 8, y);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Small corner label embedded just outside top-left of play area
+      ctx.save();
+      ctx.font = '600 10px "Cascadia Code", ui-monospace, monospace';
+      ctx.fillStyle = U.rgba('#a6dcf5', 0.55);
+      ctx.fillText('PLAY AREA · 1064 × 576', PLAY_AREA.x + 54, PLAY_AREA.y - 10);
+      ctx.restore();
+
+      // Outer corner basalt pillars
+      for (const p of chamber.pillars) {
+        this.drawPillar(ctx, p.x, p.y, p.r, pal.rimGlow, rand);
+      }
+
+      // Pedestal mounts underneath crystal nodes
+      for (const node of chamber.nodes) {
+        this.drawPedestal(ctx, node);
+      }
+
+      ctx.restore();
+      this.cachedChamberId = chamber.id;
+    }
+
+    drawTacticalGrid(ctx) {
+      ctx.save();
+      this.traceChamferRect(ctx, PLAY_AREA);
+      ctx.clip();
+
+      const step = 40;
+      ctx.lineWidth = 1;
+      for (let x = Math.ceil(PLAY_AREA.x / step) * step; x <= PLAY_AREA.x + PLAY_AREA.w; x += step) {
+        const major = x % 160 === 0;
+        ctx.strokeStyle = major ? 'rgba(92, 200, 255, 0.13)' : 'rgba(92, 200, 255, 0.05)';
+        ctx.beginPath();
+        ctx.moveTo(x, PLAY_AREA.y);
+        ctx.lineTo(x, PLAY_AREA.y + PLAY_AREA.h);
+        ctx.stroke();
+      }
+      for (let y = Math.ceil(PLAY_AREA.y / step) * step; y <= PLAY_AREA.y + PLAY_AREA.h; y += step) {
+        const major = y % 160 === 0;
+        ctx.strokeStyle = major ? 'rgba(92, 200, 255, 0.13)' : 'rgba(92, 200, 255, 0.05)';
+        ctx.beginPath();
+        ctx.moveTo(PLAY_AREA.x, y);
+        ctx.lineTo(PLAY_AREA.x + PLAY_AREA.w, y);
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+
     drawPillar(ctx, x, y, r, rimColor, rand) {
-      // Soft drop shadow
-      const sh = ctx.createRadialGradient(x + 6, y + 10, r * 0.3, x + 6, y + 10, r * 1.9);
-      sh.addColorStop(0, 'rgba(0, 0, 0, 0.72)');
+      const sh = ctx.createRadialGradient(x + 4, y + 6, r * 0.25, x + 4, y + 6, r * 1.8);
+      sh.addColorStop(0, 'rgba(0, 0, 0, 0.68)');
       sh.addColorStop(1, 'rgba(0, 0, 0, 0)');
       ctx.fillStyle = sh;
       ctx.beginPath();
-      ctx.arc(x + 6, y + 10, r * 1.9, 0, Math.PI * 2);
+      ctx.arc(x + 4, y + 6, r * 1.8, 0, Math.PI * 2);
       ctx.fill();
 
-      // Jagged rock polygon
-      const sides = 9;
-      const outer = [];
+      const sides = 8;
+      const pts = [];
       for (let i = 0; i < sides; i++) {
         const a = (i / sides) * Math.PI * 2;
-        const jr = r * (0.86 + rand() * 0.28);
-        outer.push({ x: x + Math.cos(a) * jr, y: y + Math.sin(a) * jr });
+        const jr = r * (0.85 + rand() * 0.26);
+        pts.push({ x: x + Math.cos(a) * jr, y: y + Math.sin(a) * jr });
       }
       ctx.beginPath();
-      outer.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+      pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
       ctx.closePath();
-      const grad = ctx.createRadialGradient(x - r * 0.25, y - r * 0.3, r * 0.1, x, y, r * 1.25);
+      const grad = ctx.createRadialGradient(x - r * 0.25, y - r * 0.3, r * 0.1, x, y, r * 1.2);
       grad.addColorStop(0, '#2a3758');
       grad.addColorStop(0.55, '#121a30');
       grad.addColorStop(1, '#070a16');
       ctx.fillStyle = grad;
       ctx.fill();
-      ctx.lineWidth = 1.6;
-      ctx.strokeStyle = U.rgba(rimColor, 0.3);
-      ctx.stroke();
-
-      // Top ridge facets
-      ctx.beginPath();
-      for (let i = 0; i < sides; i += 2) {
-        ctx.moveTo(x - 3, y - 4);
-        ctx.lineTo(outer[i].x, outer[i].y);
-      }
-      ctx.lineWidth = 1;
-      ctx.strokeStyle = 'rgba(170, 215, 255, 0.18)';
+      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = U.rgba(rimColor, 0.34);
       ctx.stroke();
     }
 
-    drawPedestal(ctx, x, y, r, color, isEmptySocket) {
+    drawPedestal(ctx, node) {
+      const x = node.x;
+      const y = node.y;
+      const r = node.type === 'collector' ? 35 : 30;
       ctx.save();
+      ctx.translate(x, y);
+
+      // Distinct architectural mount shape by node role
       ctx.beginPath();
-      ctx.arc(x, y, r + 5, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(4, 7, 16, 0.72)';
+      if (node.type === 'emitter' || node.type === 'amplifier') {
+        const sides = 6;
+        for (let i = 0; i < sides; i++) {
+          const a = (i / sides) * Math.PI * 2;
+          const px = Math.cos(a) * (r + 4);
+          const py = Math.sin(a) * (r + 4);
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+      } else if (node.type === 'splitter') {
+        ctx.moveTo(0, -(r + 6));
+        ctx.lineTo(r + 6, 0);
+        ctx.lineTo(0, r + 6);
+        ctx.lineTo(-(r + 6), 0);
+        ctx.closePath();
+      } else {
+        ctx.arc(0, 0, r + 4, 0, Math.PI * 2);
+      }
+
+      ctx.fillStyle = 'rgba(4, 8, 18, 0.78)';
       ctx.fill();
-
-      ctx.beginPath();
-      ctx.arc(x, y, r, 0, Math.PI * 2);
-      ctx.lineWidth = 1.5;
-      ctx.strokeStyle = U.rgba(color, isEmptySocket ? 0.35 : 0.42);
-      ctx.setLineDash(isEmptySocket ? [5, 5] : []);
+      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = U.rgba(node.color, 0.45);
       ctx.stroke();
-      ctx.setLineDash([]);
 
-      // Inner brass/quartz ring notches
+      // Compass tick ring
       for (let i = 0; i < 8; i++) {
         const a = (i / 8) * Math.PI * 2;
         ctx.beginPath();
-        ctx.moveTo(x + Math.cos(a) * (r - 4), y + Math.sin(a) * (r - 4));
-        ctx.lineTo(x + Math.cos(a) * (r + 1), y + Math.sin(a) * (r + 1));
-        ctx.strokeStyle = U.rgba('#cfefff', isEmptySocket ? 0.22 : 0.35);
-        ctx.lineWidth = 1.2;
+        ctx.moveTo(Math.cos(a) * (r - 5), Math.sin(a) * (r - 5));
+        ctx.lineTo(Math.cos(a) * (r + 1), Math.sin(a) * (r + 1));
+        ctx.strokeStyle = U.rgba('#d8f4ff', 0.34);
+        ctx.lineWidth = 1.1;
         ctx.stroke();
       }
+
       ctx.restore();
     }
 
-    /**
-     * Draw an individual hexagonal glowing quartz crystal shard.
-     */
+    drawBarriers(ctx, barriers, hoverBarrierId, time) {
+      for (const b of barriers) {
+        const hovered = b.id === hoverBarrierId;
+        const isDampener = b.kind === 'dampener';
+        const dx = b.x2 - b.x1;
+        const dy = b.y2 - b.y1;
+        const len = Math.hypot(dx, dy) || 1;
+        const angle = Math.atan2(dy, dx);
+        const h = b.thickness || 24;
+        const pulse = 0.75 + 0.25 * Math.sin(time * 3.5 + b.x1 * 0.02);
+
+        ctx.save();
+        ctx.translate((b.x1 + b.x2) * 0.5, (b.y1 + b.y2) * 0.5);
+        ctx.rotate(angle);
+
+        // Ground shadow
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.58)';
+        this.roundRect(ctx, -len * 0.5 - h * 0.4 + 3, -h * 0.5 + 5, len + h * 0.8, h, h * 0.45);
+        ctx.fill();
+
+        if (isDampener) {
+          // Soft rose glow aura for crystalline dampener barrier
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.strokeStyle = U.rgba(COLOR_MAP.rose, (hovered ? 0.55 : 0.24) * pulse);
+          ctx.lineWidth = 12;
+          this.roundRect(ctx, -len * 0.5 - h * 0.4, -h * 0.5, len + h * 0.8, h, h * 0.45);
+          ctx.stroke();
+          ctx.restore();
+
+          const grad = ctx.createLinearGradient(0, -h * 0.5, 0, h * 0.5);
+          grad.addColorStop(0, '#a3325b');
+          grad.addColorStop(0.5, '#541432');
+          grad.addColorStop(1, '#2d0b1e');
+          ctx.fillStyle = grad;
+          this.roundRect(ctx, -len * 0.5 - h * 0.4, -h * 0.5, len + h * 0.8, h, h * 0.45);
+          ctx.fill();
+
+          // Diagonal damping lattice chevrons
+          ctx.save();
+          this.roundRect(ctx, -len * 0.5 - h * 0.4, -h * 0.5, len + h * 0.8, h, h * 0.45);
+          ctx.clip();
+          ctx.strokeStyle = U.rgba('#ff8eb2', 0.42 * pulse);
+          ctx.lineWidth = 2;
+          for (let x = -len * 0.6; x <= len * 0.6; x += 18) {
+            ctx.beginPath();
+            ctx.moveTo(x, -h);
+            ctx.lineTo(x + 12, h);
+            ctx.stroke();
+          }
+          ctx.restore();
+
+          ctx.lineWidth = hovered ? 2.4 : 1.7;
+          ctx.strokeStyle = hovered ? '#ffd4e3' : U.rgba('#ff6b98', 0.82);
+          this.roundRect(ctx, -len * 0.5 - h * 0.4, -h * 0.5, len + h * 0.8, h, h * 0.45);
+          ctx.stroke();
+        } else {
+          // Faceted basalt stone barrier
+          const grad = ctx.createLinearGradient(0, -h * 0.5, 0, h * 0.5);
+          grad.addColorStop(0, '#44557a');
+          grad.addColorStop(0.35, '#25324e');
+          grad.addColorStop(1, '#101729');
+          ctx.fillStyle = grad;
+          this.roundRect(ctx, -len * 0.5 - h * 0.45, -h * 0.5, len + h * 0.9, h, h * 0.45);
+          ctx.fill();
+
+          // Center bevel highlight seam
+          ctx.beginPath();
+          ctx.moveTo(-len * 0.5 + 8, -h * 0.14);
+          ctx.lineTo(len * 0.5 - 8, -h * 0.14);
+          ctx.strokeStyle = U.rgba('#9dc4f2', hovered ? 0.68 : 0.34);
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+
+          // Masonry segment notches
+          ctx.strokeStyle = 'rgba(6, 10, 22, 0.62)';
+          ctx.lineWidth = 2;
+          for (let x = -len * 0.36; x <= len * 0.36; x += 38) {
+            ctx.beginPath();
+            ctx.moveTo(x, -h * 0.45);
+            ctx.lineTo(x, h * 0.45);
+            ctx.stroke();
+          }
+
+          ctx.lineWidth = hovered ? 2.4 : 1.7;
+          ctx.strokeStyle = hovered ? '#cbe6ff' : 'rgba(130, 170, 220, 0.55)';
+          this.roundRect(ctx, -len * 0.5 - h * 0.45, -h * 0.5, len + h * 0.9, h, h * 0.45);
+          ctx.stroke();
+        }
+
+        // End-cap anchors
+        ctx.fillStyle = isDampener ? '#ffc2d6' : '#a8c8ef';
+        ctx.beginPath();
+        ctx.arc(-len * 0.5, 0, 3.2, 0, Math.PI * 2);
+        ctx.arc(len * 0.5, 0, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+    }
+
+    roundRect(ctx, x, y, w, h, r) {
+      const rr = Math.min(r, w * 0.5, h * 0.5);
+      ctx.beginPath();
+      ctx.moveTo(x + rr, y);
+      ctx.lineTo(x + w - rr, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + rr);
+      ctx.lineTo(x + w, y + h - rr);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - rr, y + h);
+      ctx.lineTo(x + rr, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - rr);
+      ctx.lineTo(x, y + rr);
+      ctx.quadraticCurveTo(x, y, x + rr, y);
+      ctx.closePath();
+    }
+
     drawCrystalShard(ctx, length, width, color, intensity = 1) {
       const tipX = length;
       const shoulderX = length * 0.68;
       const baseW = width * 0.52;
 
-      // Dark outer silhouette & translucent body
       ctx.beginPath();
       ctx.moveTo(-length * 0.18, -baseW * 0.75);
       ctx.lineTo(shoulderX, -width * 0.5);
@@ -371,7 +559,7 @@
 
       const bodyGrad = ctx.createLinearGradient(-length * 0.15, -width * 0.5, tipX, width * 0.5);
       bodyGrad.addColorStop(0, U.rgba(color, 0.45));
-      bodyGrad.addColorStop(0.5, U.rgba(color, 0.85));
+      bodyGrad.addColorStop(0.5, U.rgba(color, 0.86));
       bodyGrad.addColorStop(1, U.mixHex(color, '#ffffff', 0.65));
       ctx.fillStyle = bodyGrad;
       ctx.fill();
@@ -393,18 +581,17 @@
       ctx.lineTo(tipX, 0);
       ctx.lineTo(length * 0.2, 0);
       ctx.closePath();
-      ctx.fillStyle = 'rgba(5, 8, 22, 0.28)';
+      ctx.fillStyle = 'rgba(5, 8, 22, 0.26)';
       ctx.fill();
 
-      // Crisp specular ridge edge
+      // Ridge highlight
       ctx.beginPath();
       ctx.moveTo(-length * 0.1, 0);
       ctx.lineTo(tipX, 0);
-      ctx.strokeStyle = U.rgba('#ffffff', 0.6 + 0.25 * intensity);
+      ctx.strokeStyle = U.rgba('#ffffff', 0.62 + 0.24 * intensity);
       ctx.lineWidth = 1.1;
       ctx.stroke();
 
-      // Outline
       ctx.beginPath();
       ctx.moveTo(-length * 0.18, -baseW * 0.75);
       ctx.lineTo(shoulderX, -width * 0.5);
@@ -412,7 +599,7 @@
       ctx.lineTo(shoulderX, width * 0.5);
       ctx.lineTo(-length * 0.18, baseW * 0.75);
       ctx.closePath();
-      ctx.strokeStyle = U.rgba('#e8fbff', 0.52);
+      ctx.strokeStyle = U.rgba('#e8fbff', 0.5);
       ctx.lineWidth = 0.85;
       ctx.stroke();
     }
@@ -426,32 +613,29 @@
       ctx.rotate(cluster.angle);
       ctx.scale(cluster.scale, cluster.scale);
 
-      // Soft ambient glow cast on cavern floor
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
-      const glow = ctx.createRadialGradient(8, 0, 2, 8, 0, 58);
-      glow.addColorStop(0, U.rgba(hex, 0.34 * pulse));
-      glow.addColorStop(0.5, U.rgba(hex, 0.11 * pulse));
+      const glow = ctx.createRadialGradient(8, 0, 2, 8, 0, 52);
+      glow.addColorStop(0, U.rgba(hex, 0.32 * pulse));
+      glow.addColorStop(0.5, U.rgba(hex, 0.1 * pulse));
       glow.addColorStop(1, U.rgba(hex, 0));
       ctx.fillStyle = glow;
       ctx.beginPath();
-      ctx.arc(8, 0, 58, 0, Math.PI * 2);
+      ctx.arc(8, 0, 52, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
 
-      // Dark rock mineral base
-      ctx.fillStyle = '#0e1429';
+      ctx.fillStyle = '#0d1428';
       ctx.beginPath();
-      ctx.ellipse(0, 0, 14, 18, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, 12, 16, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Secondary side quartz spires
       const shards = [
-        { rot: -0.58, len: 24, w: 10 },
-        { rot: 0.54, len: 27, w: 11 },
-        { rot: -0.22, len: 33, w: 13 },
-        { rot: 0.24, len: 29, w: 12 },
-        { rot: 0.0, len: 42, w: 15 },
+        { rot: -0.58, len: 22, w: 9 },
+        { rot: 0.54, len: 25, w: 10 },
+        { rot: -0.22, len: 30, w: 12 },
+        { rot: 0.24, len: 27, w: 11 },
+        { rot: 0.0, len: 38, w: 14 },
       ];
       for (const s of shards) {
         ctx.save();
@@ -463,53 +647,78 @@
     }
 
     drawChannels(ctx, chamber, time, resonanceRatio, highlight) {
+      if (!highlight) return;
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
-      const boost = highlight ? 1.45 : 0.72 + resonanceRatio * 0.6;
+      const boost = 0.8 + resonanceRatio * 0.65;
 
       for (let i = 0; i < chamber.channels.length; i++) {
         const ch = chamber.channels[i];
         const p0 = { x: ch.from[0], y: ch.from[1] };
         const p1 = { x: ch.ctrl[0], y: ch.ctrl[1] };
         const p2 = { x: ch.to[0], y: ch.to[1] };
+        const pulse = 0.65 + 0.35 * Math.sin(time * 2.6 + i * 1.1);
 
-        const pulse = 0.6 + 0.4 * Math.sin(time * 2.4 + i * 1.1);
-
-        // Wide faint aura
+        // Soft glowing channel aura
         ctx.beginPath();
         ctx.moveTo(p0.x, p0.y);
         ctx.quadraticCurveTo(p1.x, p1.y, p2.x, p2.y);
-        ctx.strokeStyle = U.rgba(ch.color, 0.12 * pulse * boost);
-        ctx.lineWidth = highlight ? 16 : 11;
+        ctx.strokeStyle = U.rgba(ch.color, 0.14 * pulse * boost);
+        ctx.lineWidth = 14;
         ctx.lineCap = 'round';
         ctx.stroke();
 
-        // Crisp flowing magical filament
+        // Flowing wave filament along channel
         ctx.beginPath();
-        ctx.moveTo(p0.x, p0.y);
-        ctx.quadraticCurveTo(p1.x, p1.y, p2.x, p2.y);
-        ctx.strokeStyle = U.rgba(ch.color, (highlight ? 0.56 : 0.34) * pulse);
-        ctx.lineWidth = highlight ? 3.2 : 2.1;
-        ctx.setLineDash([12, 18]);
-        ctx.lineDashOffset = -time * (36 + (i % 3) * 10);
-        ctx.stroke();
-        ctx.setLineDash([]);
-
-        // Traveling luminous energy beads along the curved channel
-        const beadCount = 3;
-        for (let b = 0; b < beadCount; b++) {
-          const t = (time * (0.22 + (i % 2) * 0.05) + b / beadCount + i * 0.17) % 1;
+        const steps = 22;
+        for (let s = 0; s <= steps; s++) {
+          const t = s / steps;
           const pt = U.quadPoint(p0, p1, p2, t);
-          const g = ctx.createRadialGradient(pt.x, pt.y, 0, pt.x, pt.y, highlight ? 12 : 8);
-          g.addColorStop(0, U.rgba('#ffffff', 0.85));
-          g.addColorStop(0.35, U.rgba(ch.color, 0.6 * boost));
+          const eps = 0.02;
+          const pt2 = U.quadPoint(p0, p1, p2, Math.min(1, t + eps));
+          const tx = pt2.x - pt.x;
+          const ty = pt2.y - pt.y;
+          const tl = Math.hypot(tx, ty) || 1;
+          const nx = -ty / tl;
+          const ny = tx / tl;
+          const amp = Math.sin(t * Math.PI) * 3.2;
+          const wave = Math.sin(t * 16 - time * 5 + i) * amp;
+          if (s === 0) ctx.moveTo(pt.x + nx * wave, pt.y + ny * wave);
+          else ctx.lineTo(pt.x + nx * wave, pt.y + ny * wave);
+        }
+        ctx.strokeStyle = U.rgba(ch.color, 0.42 * pulse);
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+
+        // Traveling luminous photon beads
+        for (let b = 0; b < 2; b++) {
+          const t = (time * 0.24 + b * 0.5 + i * 0.13) % 1;
+          const pt = U.quadPoint(p0, p1, p2, t);
+          const g = ctx.createRadialGradient(pt.x, pt.y, 0, pt.x, pt.y, 9);
+          g.addColorStop(0, 'rgba(255,255,255,0.85)');
+          g.addColorStop(0.4, U.rgba(ch.color, 0.58));
           g.addColorStop(1, U.rgba(ch.color, 0));
           ctx.fillStyle = g;
           ctx.beginPath();
-          ctx.arc(pt.x, pt.y, highlight ? 12 : 8, 0, Math.PI * 2);
+          ctx.arc(pt.x, pt.y, 9, 0, Math.PI * 2);
           ctx.fill();
         }
       }
+
+      // Subtle channel tags (W1, W2...) near midpoint
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.font = '600 9px "Cascadia Code", ui-monospace, monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (const ch of chamber.channels) {
+        if (!ch.id) continue;
+        const mid = U.quadPoint({ x: ch.from[0], y: ch.from[1] }, { x: ch.ctrl[0], y: ch.ctrl[1] }, { x: ch.to[0], y: ch.to[1] }, 0.5);
+        ctx.fillStyle = 'rgba(8, 14, 30, 0.72)';
+        ctx.fillRect(mid.x - 11, mid.y + 8, 22, 12);
+        ctx.fillStyle = U.rgba(ch.color, 0.75);
+        ctx.fillText(ch.id, mid.x, mid.y + 14);
+      }
+
       ctx.restore();
     }
 
@@ -524,88 +733,87 @@
         if (len < 1) continue;
         const nx = -dy / len;
         const ny = dx / len;
-        const ampScale = seg.power > 1.2 ? 1.45 : 1.0;
+        const ampScale = seg.power > 1.2 ? 1.4 : 1.0;
 
-        // Outer diffuse light spill
         ctx.beginPath();
         ctx.moveTo(seg.x1, seg.y1);
         ctx.lineTo(seg.x2, seg.y2);
         ctx.lineCap = 'round';
-        ctx.lineWidth = 22 * ampScale;
+        ctx.lineWidth = 20 * ampScale;
         ctx.strokeStyle = U.rgba(seg.color, 0.14);
         ctx.stroke();
 
-        // Mid saturated energy beam
         ctx.beginPath();
         ctx.moveTo(seg.x1, seg.y1);
         ctx.lineTo(seg.x2, seg.y2);
-        ctx.lineWidth = 8.5 * ampScale;
-        ctx.strokeStyle = U.rgba(seg.color, 0.52);
+        ctx.lineWidth = 8 * ampScale;
+        ctx.strokeStyle = U.rgba(seg.color, 0.54);
         ctx.stroke();
 
-        // Sinusoidal standing-wave interferometer ripple
+        // Standing-wave interferometer ripple
         ctx.beginPath();
         const steps = Math.max(12, Math.floor(len / 9));
         for (let i = 0; i <= steps; i++) {
           const u = i / steps;
           const env = Math.sin(u * Math.PI);
           const wave =
-            Math.sin(u * len * 0.09 - time * 8.5 + seg.phase) *
-            (seg.power > 1.2 ? 5.6 : 3.2) *
+            Math.sin(u * len * 0.095 - time * 8.5 + seg.phase) *
+            (seg.power > 1.2 ? 5.2 : 3.0) *
             Math.min(1, env * 2.2);
           const px = seg.x1 + dx * u + nx * wave;
           const py = seg.y1 + dy * u + ny * wave;
           if (i === 0) ctx.moveTo(px, py);
           else ctx.lineTo(px, py);
         }
-        ctx.lineWidth = seg.power > 1.2 ? 2.6 : 1.7;
+        ctx.lineWidth = seg.power > 1.2 ? 2.5 : 1.7;
         ctx.strokeStyle = U.rgba(seg.color, 0.72);
         ctx.stroke();
 
-        // White-hot coherent core filament
         ctx.beginPath();
         ctx.moveTo(seg.x1, seg.y1);
         ctx.lineTo(seg.x2, seg.y2);
-        ctx.lineWidth = 2.4 * ampScale;
-        ctx.strokeStyle = U.rgba('#f2ffff', 0.92);
+        ctx.lineWidth = 2.3 * ampScale;
+        ctx.strokeStyle = U.rgba('#f4ffff', 0.94);
         ctx.stroke();
 
-        // Photon pulse packet traveling along beam
-        const pCount = Math.max(1, Math.floor(len / 180));
+        // Traveling pulse packets
+        const pCount = Math.max(1, Math.floor(len / 175));
         for (let p = 0; p < pCount; p++) {
           const u = (time * 0.85 + p / pCount + seg.phase * 0.1) % 1;
           const px = seg.x1 + dx * u;
           const py = seg.y1 + dy * u;
-          const pg = ctx.createRadialGradient(px, py, 0, px, py, 13 * ampScale);
-          pg.addColorStop(0, 'rgba(255, 255, 255, 0.9)');
+          const pg = ctx.createRadialGradient(px, py, 0, px, py, 12 * ampScale);
+          pg.addColorStop(0, 'rgba(255, 255, 255, 0.92)');
           pg.addColorStop(0.4, U.rgba(seg.color, 0.65));
           pg.addColorStop(1, U.rgba(seg.color, 0));
           ctx.fillStyle = pg;
           ctx.beginPath();
-          ctx.arc(px, py, 13 * ampScale, 0, Math.PI * 2);
+          ctx.arc(px, py, 12 * ampScale, 0, Math.PI * 2);
           ctx.fill();
         }
 
-        // End impact spark halo (walls/pillars)
+        // Impact glow (distinct crimson flare on dampener barriers!)
         if (seg.hitWall) {
-          const hg = ctx.createRadialGradient(seg.x2, seg.y2, 0, seg.x2, seg.y2, 24);
-          hg.addColorStop(0, 'rgba(255, 255, 255, 0.92)');
-          hg.addColorStop(0.35, U.rgba(seg.color, 0.68));
-          hg.addColorStop(1, U.rgba(seg.color, 0));
+          const impactColor = seg.hitKind === 'dampener' ? COLOR_MAP.rose : seg.color;
+          const r = seg.hitKind === 'dampener' ? 28 : 22;
+          const hg = ctx.createRadialGradient(seg.x2, seg.y2, 0, seg.x2, seg.y2, r);
+          hg.addColorStop(0, 'rgba(255, 255, 255, 0.94)');
+          hg.addColorStop(0.35, U.rgba(impactColor, 0.78));
+          hg.addColorStop(1, U.rgba(impactColor, 0));
           ctx.fillStyle = hg;
           ctx.beginPath();
-          ctx.arc(seg.x2, seg.y2, 24, 0, Math.PI * 2);
+          ctx.arc(seg.x2, seg.y2, r, 0, Math.PI * 2);
           ctx.fill();
         }
       }
 
-      // Draw constructive/harmonic interference nodes where beams cross
+      // Constructive interference rings at beam crossings
       for (const inter of interferences) {
         const pulse = 0.78 + 0.22 * Math.sin(time * 6.5 + inter.x * 0.05);
-        const r = (24 + inter.strength * 14) * pulse;
+        const r = (22 + inter.strength * 13) * pulse;
         const g = ctx.createRadialGradient(inter.x, inter.y, 0, inter.x, inter.y, r * 1.9);
-        g.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
-        g.addColorStop(0.28, U.rgba(inter.color, 0.78));
+        g.addColorStop(0, 'rgba(255, 255, 255, 0.96)');
+        g.addColorStop(0.28, U.rgba(inter.color, 0.8));
         g.addColorStop(0.65, U.rgba(inter.colorB, 0.3));
         g.addColorStop(1, 'rgba(0, 0, 0, 0)');
         ctx.fillStyle = g;
@@ -613,11 +821,10 @@
         ctx.arc(inter.x, inter.y, r * 1.9, 0, Math.PI * 2);
         ctx.fill();
 
-        // Expanding harmonic interference rings
         for (let k = 0; k < 2; k++) {
           const ringT = (time * 0.9 + k * 0.5) % 1;
           ctx.beginPath();
-          ctx.arc(inter.x, inter.y, 8 + ringT * 36, 0, Math.PI * 2);
+          ctx.arc(inter.x, inter.y, 8 + ringT * 34, 0, Math.PI * 2);
           ctx.strokeStyle = U.rgba('#ffffff', (1 - ringT) * 0.65);
           ctx.lineWidth = 1.6;
           ctx.stroke();
@@ -641,28 +848,27 @@
         ctx.beginPath();
         ctx.arc(0, 0, hovered ? 24 : 20, 0, Math.PI * 2);
         ctx.fillStyle = activePlace
-          ? U.rgba(COLOR_MAP.cyan, hovered ? 0.22 : 0.08 * pulse)
-          : 'rgba(10, 18, 36, 0.4)';
+          ? U.rgba(COLOR_MAP.cyan, hovered ? 0.24 : 0.09 * pulse)
+          : 'rgba(10, 18, 36, 0.48)';
         ctx.fill();
 
         ctx.beginPath();
         ctx.arc(0, 0, 19, 0, Math.PI * 2);
         ctx.setLineDash([4, 4]);
         ctx.strokeStyle = activePlace
-          ? U.rgba(COLOR_MAP.cyan, hovered ? 0.95 : 0.45 + 0.25 * pulse)
-          : U.rgba('#8ccbff', hovered ? 0.58 : 0.22);
-        ctx.lineWidth = hovered ? 2 : 1.2;
+          ? U.rgba(COLOR_MAP.cyan, hovered ? 0.96 : 0.48 + 0.24 * pulse)
+          : U.rgba('#8ccbff', hovered ? 0.62 : 0.26);
+        ctx.lineWidth = hovered ? 2 : 1.25;
         ctx.stroke();
         ctx.setLineDash([]);
 
-        // Center diamond glyph
         ctx.beginPath();
         ctx.moveTo(0, -6);
         ctx.lineTo(6, 0);
         ctx.lineTo(0, 6);
         ctx.lineTo(-6, 0);
         ctx.closePath();
-        ctx.strokeStyle = activePlace ? U.rgba('#c8ffff', hovered ? 0.95 : 0.55) : 'rgba(155, 200, 255, 0.3)';
+        ctx.strokeStyle = activePlace ? U.rgba('#c8ffff', hovered ? 0.96 : 0.58) : 'rgba(155, 200, 255, 0.36)';
         ctx.lineWidth = 1.2;
         ctx.stroke();
 
@@ -678,13 +884,13 @@
       ctx.save();
       ctx.translate(node.x, node.y);
 
-      // Floor light bloom cast by active crystal node
+      // Ambient glow bloom
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
-      const glowR = powered ? (node.type === 'collector' ? 88 : 68) : 44;
+      const glowR = powered ? (node.type === 'collector' ? 84 : 64) : 40;
       const g = ctx.createRadialGradient(0, 0, 2, 0, 0, glowR);
-      g.addColorStop(0, U.rgba(node.color, (powered ? 0.58 : 0.22) * pulse));
-      g.addColorStop(0.45, U.rgba(node.color, (powered ? 0.2 : 0.08) * pulse));
+      g.addColorStop(0, U.rgba(node.color, (powered ? 0.56 : 0.2) * pulse));
+      g.addColorStop(0.45, U.rgba(node.color, (powered ? 0.19 : 0.07) * pulse));
       g.addColorStop(1, U.rgba(node.color, 0));
       ctx.fillStyle = g;
       ctx.beginPath();
@@ -692,11 +898,11 @@
       ctx.fill();
       ctx.restore();
 
-      // Selection / hover reticle ring
+      // Hover / selection ring
       if (isSelected || isHovered) {
         ctx.beginPath();
-        ctx.arc(0, 0, 34, 0, Math.PI * 2);
-        ctx.strokeStyle = isSelected ? U.rgba('#ffffff', 0.85) : U.rgba(node.color, 0.72);
+        ctx.arc(0, 0, 36, 0, Math.PI * 2);
+        ctx.strokeStyle = isSelected ? U.rgba('#ffffff', 0.88) : U.rgba(node.color, 0.76);
         ctx.lineWidth = isSelected ? 2.2 : 1.6;
         ctx.setLineDash(isSelected ? [8, 5] : []);
         ctx.lineDashOffset = -time * 24;
@@ -705,16 +911,14 @@
       }
 
       if (node.type === 'collector') {
-        // Ornate target geode ring
         ctx.beginPath();
         ctx.arc(0, 0, 24, 0, Math.PI * 2);
         ctx.fillStyle = powered ? U.rgba(node.color, 0.26) : '#0c1327';
         ctx.fill();
         ctx.lineWidth = powered ? 2.8 : 1.8;
-        ctx.strokeStyle = powered ? U.rgba('#e9ffff', 0.9) : U.rgba(node.color, 0.52);
+        ctx.strokeStyle = powered ? U.rgba('#e9ffff', 0.92) : U.rgba(node.color, 0.56);
         ctx.stroke();
 
-        // Spinning internal crystal hex star
         ctx.save();
         ctx.rotate(time * (powered ? 1.1 : 0.25));
         for (let i = 0; i < 6; i++) {
@@ -725,29 +929,63 @@
         }
         ctx.restore();
 
-        // Luminous core heart
         const cg = ctx.createRadialGradient(0, 0, 0, 0, 0, powered ? 14 : 9);
         cg.addColorStop(0, powered ? '#ffffff' : U.rgba(node.color, 0.6));
-        cg.addColorStop(0.55, U.rgba(node.color, powered ? 0.9 : 0.35));
+        cg.addColorStop(0.55, U.rgba(node.color, powered ? 0.92 : 0.35));
         cg.addColorStop(1, U.rgba(node.color, 0));
         ctx.fillStyle = cg;
         ctx.beginPath();
         ctx.arc(0, 0, powered ? 14 : 9, 0, Math.PI * 2);
         ctx.fill();
       } else {
-        // Directional crystal emitter / deflector / splitter / amplifier
         ctx.rotate(rad);
 
-        // Dark socket cradle
         ctx.beginPath();
         ctx.arc(0, 0, 20, 0, Math.PI * 2);
         ctx.fillStyle = '#0c1326';
         ctx.fill();
         ctx.lineWidth = 1.6;
-        ctx.strokeStyle = U.rgba(node.fixed ? '#a6d8ff' : '#d6a4ff', 0.4);
+        ctx.strokeStyle = U.rgba(node.fixed ? '#a6d8ff' : '#d6a4ff', 0.42);
         ctx.stroke();
 
-        if (node.type === 'emitter') {
+        // Subtle outgoing aim chevron indicator on the pedestal rim
+        const drawChevron = (ang) => {
+          ctx.save();
+          ctx.rotate(ang);
+          ctx.beginPath();
+          ctx.moveTo(31, -4);
+          ctx.lineTo(35, 0);
+          ctx.lineTo(31, 4);
+          ctx.strokeStyle = U.rgba(node.color, powered ? 0.85 : 0.45);
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+          ctx.restore();
+        };
+
+        if (node.type === 'splitter') {
+          drawChevron(-Math.PI / 4);
+          drawChevron(Math.PI / 4);
+          ctx.save();
+          ctx.rotate(-Math.PI / 4);
+          this.drawCrystalShard(ctx, 25, 12, node.color, powered ? 1.35 : 0.55);
+          ctx.restore();
+          ctx.save();
+          ctx.rotate(Math.PI / 4);
+          this.drawCrystalShard(ctx, 25, 12, node.color, powered ? 1.35 : 0.55);
+          ctx.restore();
+          ctx.beginPath();
+          ctx.moveTo(11, 0);
+          ctx.lineTo(0, -10);
+          ctx.lineTo(-11, 0);
+          ctx.lineTo(0, 10);
+          ctx.closePath();
+          ctx.fillStyle = U.mixHex(node.color, '#ffffff', powered ? 0.55 : 0.25);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(255,255,255,0.68)';
+          ctx.lineWidth = 1.1;
+          ctx.stroke();
+        } else if (node.type === 'emitter') {
+          drawChevron(0);
           this.drawCrystalShard(ctx, 27, 15, node.color, 1.4);
           ctx.save();
           ctx.rotate(-0.52);
@@ -757,30 +995,8 @@
           ctx.rotate(0.52);
           this.drawCrystalShard(ctx, 18, 9, node.color, 1.0);
           ctx.restore();
-        } else if (node.type === 'splitter') {
-          // Twin Y-shaped amethyst prism arms at ±45°
-          ctx.save();
-          ctx.rotate(-Math.PI / 4);
-          this.drawCrystalShard(ctx, 26, 12, node.color, powered ? 1.35 : 0.55);
-          ctx.restore();
-          ctx.save();
-          ctx.rotate(Math.PI / 4);
-          this.drawCrystalShard(ctx, 26, 12, node.color, powered ? 1.35 : 0.55);
-          ctx.restore();
-          // Central diamond capstone
-          ctx.beginPath();
-          ctx.moveTo(11, 0);
-          ctx.lineTo(0, -10);
-          ctx.lineTo(-11, 0);
-          ctx.lineTo(0, 10);
-          ctx.closePath();
-          ctx.fillStyle = U.mixHex(node.color, '#ffffff', powered ? 0.55 : 0.25);
-          ctx.fill();
-          ctx.strokeStyle = 'rgba(255,255,255,0.65)';
-          ctx.lineWidth = 1.1;
-          ctx.stroke();
         } else if (node.type === 'amplifier') {
-          // Gold citrine tri-blade resonator
+          drawChevron(0);
           this.drawCrystalShard(ctx, 28, 13, node.color, powered ? 1.5 : 0.65);
           ctx.beginPath();
           ctx.arc(0, 0, 12, 0, Math.PI * 2);
@@ -792,19 +1008,18 @@
           this.drawCrystalShard(ctx, 16, 10, node.color, powered ? 1.1 : 0.45);
           ctx.restore();
         } else {
-          // Quartz deflector / mirror prism
+          drawChevron(0);
           this.drawCrystalShard(ctx, 26, 14, node.color, powered ? 1.25 : 0.6);
           ctx.beginPath();
           ctx.moveTo(-10, -11);
           ctx.lineTo(-4, 0);
           ctx.lineTo(-10, 11);
-          ctx.strokeStyle = U.rgba('#d8f8ff', 0.65);
+          ctx.strokeStyle = U.rgba('#d8f8ff', 0.68);
           ctx.lineWidth = 2.1;
           ctx.stroke();
         }
 
-        // Subtle bright core glint
-        ctx.fillStyle = powered ? '#ffffff' : U.rgba(node.color, 0.7);
+        ctx.fillStyle = powered ? '#ffffff' : U.rgba(node.color, 0.72);
         ctx.beginPath();
         ctx.arc(0, 0, powered ? 3.8 : 2.6, 0, Math.PI * 2);
         ctx.fill();
@@ -842,7 +1057,21 @@
     }
 
     render(state, time) {
-      const { chamber, nodes, sockets, beamSegments, interferences, selectedId, hoverId, hoverSocketIdx, mode, showChannels, resonanceRatio } = state;
+      const {
+        chamber,
+        nodes,
+        sockets,
+        beamSegments,
+        interferences,
+        selectedId,
+        hoverId,
+        hoverBarrierId,
+        hoverSocketIdx,
+        mode,
+        showChannels,
+        showGrid,
+        resonanceRatio,
+      } = state;
 
       if (this.cachedChamberId !== chamber.id) {
         this.buildStaticCave(chamber);
@@ -852,45 +1081,44 @@
       ctx.save();
       ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
 
-      // Deep seamless outer background for wide/tall aspect ratios
       ctx.fillStyle = chamber.palette.voidBg;
       ctx.fillRect(0, 0, this.width, this.height);
 
-      // Transform into world logical space
       ctx.translate(this.offsetX, this.offsetY);
       ctx.scale(this.scale, this.scale);
 
-      // 1. Cached procedural cave terrain, cliff rim, shadows, stone cracks, and carved trenches
+      // 1. Static cached cave terrain, framed play area, trenches, pedestals
       ctx.drawImage(this.staticCanvas, 0, 0, WORLD_W, WORLD_H);
 
-      // 2. Animated glowing ley-line energy channels embedded on the floor
+      // 2. Optional tactical alignment grid inside the play area
+      if (showGrid) {
+        this.drawTacticalGrid(ctx);
+      }
+
+      // 3. Wave channels (flowing sinusoidal energy + labels)
       this.drawChannels(ctx, chamber, time, resonanceRatio, showChannels);
 
-      // 3. Ambient cave wall quartz crystal clusters
+      // 4. Outer ambient cave quartz clusters
       for (const cluster of chamber.ambientClusters) {
         this.drawAmbientCluster(ctx, cluster, time);
       }
 
-      // 4. Empty placeable rune sockets
+      // 5. Empty placeable rune sockets
       this.drawSockets(ctx, sockets, mode, hoverSocketIdx, time);
 
-      // 5. Live interferometer beams & crossing interference nodes
+      // 6. Live interferometer beams & crossing interference rings
       this.drawBeams(ctx, beamSegments, interferences, time);
 
-      // 6. Interactive crystal nodes
+      // 7. Strategic barriers (stone walls & damping crystal shields)
+      this.drawBarriers(ctx, chamber.barriers, hoverBarrierId, time);
+
+      // 8. Interactive crystal nodes
       for (const node of nodes) {
         this.drawNode(ctx, node, time, node.id === selectedId, node.id === hoverId);
       }
 
-      // 7. Drifting bioluminescent spores & impact sparks
+      // 9. Atmospheric spores & impact sparks
       this.drawParticles(ctx, time);
-
-      // 8. Atmospheric edge vignette
-      const vig = ctx.createRadialGradient(WORLD_W * 0.5, WORLD_H * 0.5, WORLD_W * 0.25, WORLD_W * 0.5, WORLD_H * 0.5, WORLD_W * 0.58);
-      vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
-      vig.addColorStop(1, 'rgba(2, 3, 10, 0.52)');
-      ctx.fillStyle = vig;
-      ctx.fillRect(0, 0, WORLD_W, WORLD_H);
 
       ctx.restore();
     }

@@ -1,29 +1,34 @@
-# Geode Interferometer — Phase I: Crystal Cave Environment
+# Geode Interferometer — Phase II: Single-Screen Game Layout
 
 A 2D strategy/puzzle game environment built with **HTML5 Canvas**, **CSS3**, and vanilla **JavaScript** (zero build tools or external dependencies).
 
+## Phase II Highlights (Single-Screen Layout)
+- **Locked Single-Screen Layout**: Zero-scroll `100vw × 100vh` CSS Grid with a compact top telemetry bar, collapsible left **Arena Legend & Target Readout** panel, clearly framed central playing area (`PLAY AREA · 1064 × 576`), and bottom action dock.
+- **Wave Channels**: Explicit curved and straight energy conduits (`W1`–`W12`) carved into the arena floor with flowing sinusoidal wave crests and photon beads.
+- **Crystal Nodes**: Distinct pedestal silhouettes and outgoing aim chevrons for emitters, deflectors, splitters, amplifiers, and collector geodes.
+- **Strategic Barriers**:
+  - **Stone Barriers** — bevelled basalt walls that block wave paths.
+  - **Dampener Barriers** — translucent crystalline shields that absorb wave energy on contact with a crimson flare.
+- **Tactical Alignment Grid**: Toggleable 40px alignment grid inside the framed play area (`Grid` button or `G`).
+
 ## Phase I Highlights
-- **Dark Subterranean Crystal Cave**: Procedurally sculpted basalt cavern contour, layered cliff terraces, stone floor cracks, rune rings, stalagmite pillars, and ambient bioluminescent dust motes rendered on an offscreen-cached HiDPI `<canvas>`.
-- **Glowing Quartz Crystals**: Multi-faceted hexagonal crystal clusters with specular ridges, additive bloom, and pulsing cores across harmonic quartz families:
-  - **Aether Emitter** (Cyan) — emits coherent light beams.
-  - **Amethyst Splitter** (Violet) — bifurcates incoming beams into ±45° rays.
-  - **Citrine Amplifier** (Amber) — boosts beam intensity and standing-wave amplitude.
-  - **Quartz Deflector** (Cyan/Rose) — redirects incoming energy along its tuned axis.
-  - **Collector Geode** (Emerald/Cyan) — locks into resonance when energized.
-- **Magical Energy Channels & Live Interferometer Beams**:
-  - Recessed ley-line trenches with flowing dashed filaments and traveling photon beads.
-  - Real-time optical ray tracing with standing-wave ripples and constructive interference rings where beams cross.
+- **Dark Subterranean Crystal Cave**: Procedurally sculpted basalt cavern contour, layered cliff terraces, stone floor cracks, rune rings, and ambient bioluminescent dust motes rendered on an offscreen-cached HiDPI `<canvas>`.
+- **Glowing Quartz Crystals**: Multi-faceted hexagonal crystal clusters with additive bloom and pulsing cores across cyan, violet, amber, rose, and emerald families.
+- **Live Interferometer Beams**: Real-time optical ray tracing with standing-wave ripples and constructive interference rings where beams cross.
 - **3 Playable Chambers**:
   - **I. Resonance Entry**
   - **II. Twin Fault**
   - **III. Heart of the Geode**
-- **Optional Procedural Audio**: Web Audio API crystalline chimes and subtle cavern harmonic bed (off by default; toggle with the `Sound` button or `M`).
+- **Optional Procedural Audio**: Web Audio API crystalline chimes and subtle cavern harmonic bed (off by default; toggle with `Sound` or `M`).
 
 ## Controls
 - **Click** a crystal: Rotate +45°
 - **Right-Click** / **Shift + Click** / **Mouse Wheel**: Rotate −45° / fine tune
 - **Q / E** or **Left / Right Arrows**: Rotate selected/hovered crystal
 - **1 / 2 / 3**: Switch mode (`Rotate` / `Place Prism` / `Reclaim`)
+- **G**: Toggle tactical alignment grid
+- **C**: Toggle wave channel highlights
+- **L**: Toggle side legend panel
 - **R**: Reset current chamber
 - **M**: Toggle harmonic sound
 
