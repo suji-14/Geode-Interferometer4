@@ -53,6 +53,7 @@
       name: 'Level 1 · Split & Cancel',
       seed: 1001,
       shards: 2,
+      requiredCancelled: 3,
       palette: {
         voidBg: '#04060e',
         rockOuter: '#0a1022',
@@ -127,6 +128,7 @@
       name: 'Level 2 · Harmonic Labyrinth',
       seed: 2002,
       shards: 4,
+      requiredCancelled: 4,
       barrierInterval: 3.0,
       palette: {
         voidBg: '#050410',

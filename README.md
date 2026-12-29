@@ -1,6 +1,10 @@
-# Geode Interferometer — Phase XVII: Score & HUD
+# Geode Interferometer — Phase XVIII: Win & Lose Conditions
 
 A 2D strategy/puzzle game environment built with **HTML5 Canvas**, **CSS3**, and vanilla **JavaScript** (zero build tools or external dependencies).
+
+## Phase XVIII Highlights (Win & Lose Conditions)
+- **Win Condition**: Displays a **Victory!** banner when all required destructive ripples are cancelled (`requiredCancelled`) or all target geodes are harmonized, with **`Next Chamber →`** and **`Retry`** actions.
+- **Lose Condition**: Displays a **Defeat!** banner when too many destructive ripples reach the target (`Lives = 0`) or when the chamber timer runs out (`Time = 0s`).
 
 ## Phase XVII Highlights (Score & HUD)
 - **Focused Top-Bar HUD**: Displays **Current Level (`Level`)**, **Player Score (`Score`)**, **Remaining Time (`Time`)**, **Waves Successfully Cancelled (`Cancelled`)**, **Active Barrier Colour (`Barrier`)**, and **Remaining Lives (`Lives` `♥♥♥`)**.

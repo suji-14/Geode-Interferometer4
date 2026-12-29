@@ -33,7 +33,9 @@
   const elInspectorHint = document.getElementById('inspector-hint');
   const elInspectorMeta = document.getElementById('inspector-meta');
   const elHarmonyBanner = document.getElementById('harmony-banner');
+  const elHarmonyKicker = document.getElementById('harmony-kicker');
   const elHarmonyTitle = document.getElementById('harmony-title');
+  const elHarmonySub = document.getElementById('harmony-sub');
   const elBtnGrid = document.getElementById('btn-grid');
   const elBtnChannels = document.getElementById('btn-channels');
   const elBtnLegend = document.getElementById('btn-legend');
@@ -47,6 +49,7 @@
   const elBtnCloseControls = document.getElementById('btn-close-controls');
   const elBtnAudio = document.getElementById('btn-audio');
   const elBtnNext = document.getElementById('btn-next-chamber');
+  const elBtnRetry = document.getElementById('btn-retry-chamber');
   const elBtnDismiss = document.getElementById('btn-dismiss-banner');
 
   const SPEED_STEPS = [
@@ -94,6 +97,7 @@
     timeLeft: 90,
     lives: 3,
     wavesCancelled: 0,
+    outcome: null,
     harmonized: false,
     bannerDismissed: false,
     nextPlacedUid: 1,
@@ -148,6 +152,7 @@
     state.timeLeft = 90;
     state.lives = 3;
     state.wavesCancelled = 0;
+    state.outcome = null;
     state.harmonized = false;
     state.bannerDismissed = false;
     state.nextPlacedUid = 1;
@@ -167,7 +172,34 @@
       btn.classList.toggle('active', Number(btn.dataset.chamber) === state.chamberIndex);
     });
     elHarmonyBanner.classList.add('hidden');
+    elHarmonyBanner.classList.remove('lose');
     recomputeBeams(true);
+    syncHud();
+  }
+
+  function triggerWin(reason) {
+    if (state.outcome) return;
+    state.outcome = 'win';
+    state.harmonized = true;
+    state.score += 500;
+    audio.playChamberHarmonized();
+    elHarmonyBanner.classList.remove('hidden', 'lose');
+    if (elHarmonyKicker) elHarmonyKicker.textContent = 'Victory!';
+    elHarmonyTitle.textContent = `${state.chamber.name} Cleared`;
+    if (elHarmonySub) elHarmonySub.textContent = reason;
+    elBtnNext.textContent = state.chamberIndex < CHAMBERS.length - 1 ? 'Next Chamber →' : 'Replay Level 1';
+    syncHud();
+  }
+
+  function triggerLose(reason) {
+    if (state.outcome) return;
+    state.outcome = 'lose';
+    audio.playRippleBreach();
+    elHarmonyBanner.classList.remove('hidden');
+    elHarmonyBanner.classList.add('lose');
+    if (elHarmonyKicker) elHarmonyKicker.textContent = 'Defeat!';
+    elHarmonyTitle.textContent = `${state.chamber.name} Failed`;
+    if (elHarmonySub) elHarmonySub.textContent = reason;
     syncHud();
   }
 
@@ -1394,6 +1426,7 @@
     elBtnAudio.classList.toggle('active', on);
   });
   elBtnNext.addEventListener('click', () => loadChamber((state.chamberIndex + 1) % CHAMBERS.length));
+  if (elBtnRetry) elBtnRetry.addEventListener('click', () => loadChamber(state.chamberIndex));
   elBtnDismiss.addEventListener('click', () => {
     state.bannerDismissed = true;
     elHarmonyBanner.classList.add('hidden');
@@ -1457,12 +1490,18 @@
     });
     rippleSystem.update(dt, waveSystem.speedMultiplier, state.nodes, state.beamSegments, {
       onCancel: (x, y) => {
+        if (state.outcome) return;
         state.score += 100;
         state.wavesCancelled += 1;
         renderer.spawnSparks(x, y, COLOR_MAP.cyan, 14);
         audio.playRippleCancel();
+        const req = state.chamber.requiredCancelled || 0;
+        if (req > 0 && rippleSystem.cancelledCount >= req) {
+          triggerWin(`All ${req} required destructive ripples cancelled!`);
+        }
       },
       onBreach: (x, y, targetId) => {
+        if (state.outcome) return;
         state.lives = Math.max(0, state.lives - 1);
         renderer.spawnSparks(x, y, '#ff3b6b', 18);
         audio.playRippleBreach();
@@ -1472,19 +1511,14 @@
           recomputeBeams(false);
         }
         if (state.lives === 0) {
-          loadChamber(state.chamberIndex);
+          triggerLose('Too many destructive ripples reached the target!');
         }
       },
     });
-    if (!state.harmonized && state.timeLeft > 0) {
+    if (!state.outcome && !state.harmonized && state.timeLeft > 0) {
       state.timeLeft = Math.max(0, state.timeLeft - dt);
       if (state.timeLeft === 0) {
-        state.lives = Math.max(0, state.lives - 1);
-        if (state.lives === 0) {
-          loadChamber(state.chamberIndex);
-        } else {
-          state.timeLeft = 90;
-        }
+        triggerLose('Timer ran out before harmonizing the chamber!');
       }
     }
     renderer.updateParticles(dt);

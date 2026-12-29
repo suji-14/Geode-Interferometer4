@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Geode Interferometer — Phase XVII: Score &amp; HUD</title>
+  <title>Geode Interferometer — Phase XVIII: Win &amp; Lose Conditions</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -14,7 +14,7 @@
         <span class="brand-gem" aria-hidden="true"></span>
         <div>
           <h1 class="brand-title">Geode Interferometer</h1>
-          <p class="brand-subtitle">Phase XVII · <span id="chamber-name">Level 1 · Split &amp; Cancel</span></p>
+          <p class="brand-subtitle">Phase XVIII · <span id="chamber-name">Level 1 · Split &amp; Cancel</span></p>
         </div>
       </div>
 
@@ -115,14 +115,16 @@
           <span class="corner br" aria-hidden="true"></span>
           <canvas id="cave-canvas" aria-label="Geode Interferometer single-screen playing area"></canvas>
 
-          <!-- Non-blocking harmonized overlay inside the arena -->
+          <!-- Non-blocking harmonized / win / lose overlay inside the arena -->
           <div id="harmony-banner" class="harmony-banner hidden" role="status" aria-live="polite">
             <div class="harmony-glow"></div>
             <div class="harmony-content">
-              <span class="harmony-kicker">Interferometer Locked</span>
+              <span class="harmony-kicker" id="harmony-kicker">Interferometer Locked</span>
               <strong id="harmony-title">Chamber Harmonized</strong>
+              <span class="harmony-sub" id="harmony-sub"></span>
               <div class="harmony-actions">
                 <button class="hud-btn primary-btn" id="btn-next-chamber">Next Chamber →</button>
+                <button class="hud-btn" id="btn-retry-chamber">Retry</button>
                 <button class="hud-btn" id="btn-dismiss-banner">Stay</button>
               </div>
             </div>
