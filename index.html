@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Geode Interferometer — Phase XVI: Moving Crystal Hazards</title>
+  <title>Geode Interferometer — Phase XVII: Score &amp; HUD</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -14,7 +14,7 @@
         <span class="brand-gem" aria-hidden="true"></span>
         <div>
           <h1 class="brand-title">Geode Interferometer</h1>
-          <p class="brand-subtitle">Phase XVI · <span id="chamber-name">Level 1 · Split &amp; Cancel</span></p>
+          <p class="brand-subtitle">Phase XVII · <span id="chamber-name">Level 1 · Split &amp; Cancel</span></p>
         </div>
       </div>
 
@@ -34,52 +34,28 @@
 
       <section class="metrics-strip" aria-label="Arena telemetry">
         <div class="metric-chip">
-          <span class="metric-label">Nodes</span>
-          <span class="metric-value" id="metric-nodes">0</span>
+          <span class="metric-label">Level</span>
+          <span class="metric-value metric-cyan" id="metric-level">L1</span>
         </div>
         <div class="metric-chip">
-          <span class="metric-label">Barriers</span>
-          <span class="metric-value metric-amber" id="metric-barriers">0</span>
+          <span class="metric-label">Score</span>
+          <span class="metric-value metric-amber" id="metric-score">0</span>
         </div>
         <div class="metric-chip">
-          <span class="metric-label">Shift</span>
-          <span class="metric-value metric-cyan" id="metric-shift">—</span>
+          <span class="metric-label">Time</span>
+          <span class="metric-value metric-emerald" id="metric-time">90s</span>
         </div>
         <div class="metric-chip">
-          <span class="metric-label">Splitters</span>
-          <span class="metric-value metric-violet" id="metric-splitters">0</span>
+          <span class="metric-label">Cancelled</span>
+          <span class="metric-value metric-violet" id="metric-cancelled">0</span>
         </div>
         <div class="metric-chip">
-          <span class="metric-label">Cancel</span>
-          <span class="metric-value metric-rose" id="metric-cancel">0</span>
+          <span class="metric-label">Barrier</span>
+          <span class="metric-value" id="metric-barrier-color">NONE</span>
         </div>
         <div class="metric-chip">
-          <span class="metric-label">Ripples</span>
-          <span class="metric-value metric-rose" id="metric-ripples">0</span>
-        </div>
-        <div class="metric-chip">
-          <span class="metric-label">Hazards</span>
-          <span class="metric-value metric-rose" id="metric-hazards">0</span>
-        </div>
-        <div class="metric-chip">
-          <span class="metric-label">Moves</span>
-          <span class="metric-value metric-cyan" id="metric-moves">0</span>
-        </div>
-        <div class="metric-chip">
-          <span class="metric-label">Waves</span>
-          <span class="metric-value metric-cyan" id="metric-waves">0</span>
-        </div>
-        <div class="metric-chip">
-          <span class="metric-label">Links</span>
-          <span class="metric-value metric-emerald" id="metric-links">0 / 0</span>
-        </div>
-        <div class="metric-chip">
-          <span class="metric-label">Resonance</span>
-          <span class="metric-value metric-cyan" id="metric-resonance">0%</span>
-        </div>
-        <div class="metric-chip">
-          <span class="metric-label">Shards</span>
-          <span class="metric-value metric-violet" id="metric-shards">0</span>
+          <span class="metric-label">Lives</span>
+          <span class="metric-value metric-rose" id="metric-lives">♥♥♥</span>
         </div>
       </section>
     </header>

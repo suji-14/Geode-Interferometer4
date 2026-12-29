@@ -1,6 +1,10 @@
-# Geode Interferometer — Phase XVI: Moving Crystal Hazards
+# Geode Interferometer — Phase XVII: Score & HUD
 
 A 2D strategy/puzzle game environment built with **HTML5 Canvas**, **CSS3**, and vanilla **JavaScript** (zero build tools or external dependencies).
+
+## Phase XVII Highlights (Score & HUD)
+- **Focused Top-Bar HUD**: Displays **Current Level (`Level`)**, **Player Score (`Score`)**, **Remaining Time (`Time`)**, **Waves Successfully Cancelled (`Cancelled`)**, **Active Barrier Colour (`Barrier`)**, and **Remaining Lives (`Lives` `♥♥♥`)**.
+- **Live Scoring, Timer & Lives**: Cancelling destructive ripples awards `+100` points and harmonizing a chamber awards `+500` points; ripple breaches or timer expiry cost 1 life.
 
 ## Phase XVI Highlights (Moving Crystal Hazards)
 - **Patrolling Resonant Crystal Shards (`js/shards.js`)**: Shards can now patrol smoothly along horizontal or vertical tracks, dynamically disturbing wave patterns in real time and forcing players to reposition their Wave Splitters.

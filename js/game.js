@@ -21,18 +21,12 @@
   // Layout & HUD elements
   const elWorkspace = document.getElementById('play-workspace');
   const elChamberName = document.getElementById('chamber-name');
-  const elNodesCount = document.getElementById('metric-nodes');
-  const elBarriersCount = document.getElementById('metric-barriers');
-  const elShiftTimer = document.getElementById('metric-shift');
-  const elSplittersCount = document.getElementById('metric-splitters');
-  const elCancelCount = document.getElementById('metric-cancel');
-  const elRipplesCount = document.getElementById('metric-ripples');
-  const elHazardsCount = document.getElementById('metric-hazards');
-  const elMovesCount = document.getElementById('metric-moves');
-  const elWavesCount = document.getElementById('metric-waves');
-  const elLinks = document.getElementById('metric-links');
-  const elResonance = document.getElementById('metric-resonance');
-  const elShards = document.getElementById('metric-shards');
+  const elLevel = document.getElementById('metric-level');
+  const elScore = document.getElementById('metric-score');
+  const elTime = document.getElementById('metric-time');
+  const elCancelled = document.getElementById('metric-cancelled');
+  const elBarrierColor = document.getElementById('metric-barrier-color');
+  const elLives = document.getElementById('metric-lives');
   const elInspectorCard = document.getElementById('inspector-card');
   const elInspectorDot = document.getElementById('inspector-dot');
   const elInspectorTitle = document.getElementById('inspector-title');
@@ -96,6 +90,10 @@
     totalCollectors: 0,
     resonanceRatio: 0,
     moves: 0,
+    score: 0,
+    timeLeft: 90,
+    lives: 3,
+    wavesCancelled: 0,
     harmonized: false,
     bannerDismissed: false,
     nextPlacedUid: 1,
@@ -147,6 +145,9 @@
     state.hoverChannelId = null;
     state.hoverSocketIdx = -1;
     state.moves = 0;
+    state.timeLeft = 90;
+    state.lives = 3;
+    state.wavesCancelled = 0;
     state.harmonized = false;
     state.bannerDismissed = false;
     state.nextPlacedUid = 1;
@@ -736,6 +737,7 @@
       if (state.totalCollectors > 0 && state.connectedCollectors === state.totalCollectors) {
         if (!state.harmonized) {
           state.harmonized = true;
+          state.score += 500;
           state.bannerDismissed = false;
           audio.playChamberHarmonized();
           elHarmonyTitle.textContent = `${state.chamber.name} Harmonized`;
@@ -757,26 +759,32 @@
   }
 
   function syncHud() {
-    const waveStats = waveSystem.getStats();
     const interStats = interferenceSystem.getStats(state.interferences);
     const rippleStats = rippleSystem.getStats();
-    const activeSplitters = state.nodes.filter((n) => n.type === 'splitter' && n.energized).length;
-    const totalSplitters = state.nodes.filter((n) => n.type === 'splitter').length;
-    const openSockets = state.sockets.filter((s) => !s.occupiedBy).length;
     const bStats = barrierSystem.getStats();
-    const sStats = shardSystem.getStats();
-    elNodesCount.textContent = `${state.nodes.length} (+${openSockets})`;
-    elBarriersCount.textContent = bStats.colorCount > 0 ? `${bStats.openCount}/${bStats.total}` : String(bStats.total);
-    elShiftTimer.textContent = bStats.nextShift !== null ? `${bStats.nextShift.toFixed(1)}s` : '—';
-    elSplittersCount.textContent = `${activeSplitters}/${totalSplitters}`;
-    elCancelCount.textContent = String(interStats.destructive);
-    elRipplesCount.textContent = rippleStats.hasRipples ? `${rippleStats.active}/${rippleStats.cancelled}` : '0';
-    elHazardsCount.textContent = sStats.total > 0 ? `${sStats.active}/${sStats.total}` : '0';
-    elMovesCount.textContent = String(state.moves);
-    elWavesCount.textContent = String(waveStats.totalEntities);
-    elLinks.textContent = `${state.connectedCollectors} / ${state.totalCollectors}`;
-    elResonance.textContent = `${Math.round(state.resonanceRatio * 100)}%`;
-    elShards.textContent = String(state.shards);
+    const totalCancelled = state.wavesCancelled + rippleStats.cancelled + interStats.destructive;
+
+    const levelLabels = ['L1', 'L2', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'];
+    if (elLevel) elLevel.textContent = levelLabels[state.chamberIndex] || `L${state.chamberIndex + 1}`;
+    if (elScore) elScore.textContent = String(state.score);
+    if (elTime) elTime.textContent = `${Math.max(0, Math.ceil(state.timeLeft))}s`;
+    if (elCancelled) elCancelled.textContent = String(totalCancelled);
+    if (elLives) elLives.textContent = state.lives > 0 ? '♥'.repeat(state.lives) : '0';
+
+    if (elBarrierColor) {
+      const colorBarrier = barrierSystem.barriers.find((b) => b.isColorCoded);
+      if (colorBarrier) {
+        const st = colorBarrier.colorState || 'red';
+        elBarrierColor.textContent = st.toUpperCase();
+        elBarrierColor.style.color = st === 'cyan' ? '#38f6ff' : st === 'amber' ? '#ffca3a' : '#ff3b5c';
+      } else if (bStats.total > 0) {
+        elBarrierColor.textContent = 'STONE';
+        elBarrierColor.style.color = '#8ea7c7';
+      } else {
+        elBarrierColor.textContent = 'NONE';
+        elBarrierColor.style.color = '#8ea7c7';
+      }
+    }
 
     const activeNodeId = state.hoverId || state.selectedId;
     const activeNode = activeNodeId ? state.nodes.find((n) => n.id === activeNodeId) : null;
@@ -960,7 +968,7 @@
     elInspectorDot.style.color = COLOR_MAP.cyan;
     elInspectorTitle.textContent = 'Play Area Ready';
     elInspectorHint.textContent = 'Hover or select any crystal node, barrier, wave channel, or rune socket.';
-    elInspectorMeta.textContent = `${waveStats.activeChannels}/${waveStats.totalChannels} SURGING · ${state.interferences.length} CROSSINGS`;
+    elInspectorMeta.textContent = `${state.connectedCollectors}/${state.totalCollectors} LINKS · ${state.shards} SHARDS`;
   }
 
   function rotateNode(node, deltaDeg) {
@@ -1449,10 +1457,13 @@
     });
     rippleSystem.update(dt, waveSystem.speedMultiplier, state.nodes, state.beamSegments, {
       onCancel: (x, y) => {
+        state.score += 100;
+        state.wavesCancelled += 1;
         renderer.spawnSparks(x, y, COLOR_MAP.cyan, 14);
         audio.playRippleCancel();
       },
       onBreach: (x, y, targetId) => {
+        state.lives = Math.max(0, state.lives - 1);
         renderer.spawnSparks(x, y, '#ff3b6b', 18);
         audio.playRippleBreach();
         const target = state.nodes.find((n) => n.id === targetId);
@@ -1460,19 +1471,29 @@
           target.disruptTimer = 4.2;
           recomputeBeams(false);
         }
+        if (state.lives === 0) {
+          loadChamber(state.chamberIndex);
+        }
       },
     });
+    if (!state.harmonized && state.timeLeft > 0) {
+      state.timeLeft = Math.max(0, state.timeLeft - dt);
+      if (state.timeLeft === 0) {
+        state.lives = Math.max(0, state.lives - 1);
+        if (state.lives === 0) {
+          loadChamber(state.chamberIndex);
+        } else {
+          state.timeLeft = 90;
+        }
+      }
+    }
     renderer.updateParticles(dt);
     renderer.render(state, elapsed);
 
     hudTick += dt;
-    if (hudTick >= 0.15) {
+    if (hudTick >= 0.2) {
       hudTick = 0;
-      elWavesCount.textContent = String(waveSystem.getStats().totalEntities);
-      const rs = rippleSystem.getStats();
-      elRipplesCount.textContent = rs.hasRipples ? `${rs.active}/${rs.cancelled}` : '0';
-      const ns = barrierSystem.getNextShiftSeconds();
-      elShiftTimer.textContent = ns !== null ? `${ns.toFixed(1)}s` : '—';
+      syncHud();
     }
 
     requestAnimationFrame(frame);
