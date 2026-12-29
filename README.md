@@ -1,6 +1,10 @@
-# Geode Interferometer — Phase XIV: Level 1 (Beginner)
+# Geode Interferometer — Phase XV: Level 2 (Advanced)
 
 A 2D strategy/puzzle game environment built with **HTML5 Canvas**, **CSS3**, and vanilla **JavaScript** (zero build tools or external dependencies).
+
+## Phase XV Highlights (Level 2 · Harmonic Labyrinth)
+- **Advanced Multi-Splitter Level (`L2`)**: Features **4 Wave Splitters** (`s1`–`s4`), **10 interconnected wave channels (`W1`–`W10`)**, dual opposing-phase emitters (`0°` & `180°`), timed color-coded barriers (`b1`, `b2`), 2 destructive ripple channels (`R1`, `R2`), and a central Resonant Crystal Shard (`h1`).
+- **4 Target Geodes (`c1`–`c4`)**: Requires coordinating split modes (`V-Fork` / `T-Split`), crystal node shifting, and barrier timing simultaneously.
 
 ## Phase XIV Highlights (Level 1 · Split & Cancel)
 - **Beginner-Friendly Starting Level (`L1`)**: Designed to teach players how to split waves and cancel destructive ripples with zero barriers and **no active crystal shards**.
