@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Geode Interferometer — Phase VIII: Crystal Nodes</title>
+  <title>Geode Interferometer — Phase IX: Color-Coded Barriers</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -14,7 +14,7 @@
         <span class="brand-gem" aria-hidden="true"></span>
         <div>
           <h1 class="brand-title">Geode Interferometer</h1>
-          <p class="brand-subtitle">Phase VIII · <span id="chamber-name">Resonance Entry</span></p>
+          <p class="brand-subtitle">Phase IX · <span id="chamber-name">Resonance Entry</span></p>
         </div>
       </div>
 
@@ -25,6 +25,7 @@
         <button class="hud-btn chamber-btn" data-chamber="3" title="Chamber IV: Prism Fork">IV</button>
         <button class="hud-btn chamber-btn" data-chamber="4" title="Chamber V: Null Junction (Interference)">V</button>
         <button class="hud-btn chamber-btn" data-chamber="5" title="Chamber VI: Ripple Breach (Destructive Ripples)">VI</button>
+        <button class="hud-btn chamber-btn" data-chamber="6" title="Chamber VII: Chromatic Gate (Color Barriers)">VII</button>
       </div>
 
       <section class="metrics-strip" aria-label="Arena telemetry">
@@ -84,6 +85,9 @@
             <li><span class="swatch swatch-amplifier"></span>Citrine Amplifier</li>
             <li><span class="swatch swatch-collector"></span>Collector Geode</li>
             <li><span class="swatch swatch-stone"></span>Stone Barrier</li>
+            <li><span class="swatch swatch-barrier-red"></span>Red · Blocked</li>
+            <li><span class="swatch swatch-barrier-amber"></span>Amber · Warning</li>
+            <li><span class="swatch swatch-barrier-cyan"></span>Cyan · Open</li>
             <li><span class="swatch swatch-dampener"></span>Dampener Barrier</li>
             <li><span class="swatch swatch-boost"></span>In-Phase Boost (⊕)</li>
             <li><span class="swatch swatch-cancel"></span>Anti-Phase Cancel (⊘)</li>
@@ -208,6 +212,7 @@
   <script src="js/waves.js"></script>
   <script src="js/interference.js"></script>
   <script src="js/ripples.js"></script>
+  <script src="js/barriers.js"></script>
   <script src="js/renderer.js"></script>
   <script src="js/game.js"></script>
 </body>

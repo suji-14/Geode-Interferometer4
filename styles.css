@@ -273,6 +273,33 @@ body {
   border-radius: 2px;
 }
 
+.swatch-barrier-red {
+  width: 14px;
+  height: 7px;
+  background: linear-gradient(180deg, #d62d50, #610f24);
+  border: 1px solid #ff5c7c;
+  border-radius: 2px;
+  box-shadow: 0 0 6px rgba(255, 59, 92, 0.7);
+}
+
+.swatch-barrier-amber {
+  width: 14px;
+  height: 7px;
+  background: linear-gradient(180deg, #e0a726, #6b470c);
+  border: 1px solid #ffe07d;
+  border-radius: 2px;
+  box-shadow: 0 0 6px rgba(255, 202, 58, 0.7);
+}
+
+.swatch-barrier-cyan {
+  width: 14px;
+  height: 7px;
+  background: rgba(56, 246, 255, 0.16);
+  border: 1px dashed #38f6ff;
+  border-radius: 2px;
+  box-shadow: 0 0 6px rgba(56, 246, 255, 0.65);
+}
+
 .swatch-dampener {
   width: 14px;
   height: 7px;

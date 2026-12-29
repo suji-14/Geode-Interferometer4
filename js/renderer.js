@@ -431,6 +431,7 @@
     drawBarriers(ctx, barriers, hoverBarrierId, time) {
       for (const b of barriers) {
         const hovered = b.id === hoverBarrierId;
+        const isColorCoded = Boolean(b.isColorCoded);
         const isDampener = b.kind === 'dampener';
         const dx = b.x2 - b.x1;
         const dy = b.y2 - b.y1;
@@ -442,6 +443,114 @@
         ctx.save();
         ctx.translate((b.x1 + b.x2) * 0.5, (b.y1 + b.y2) * 0.5);
         ctx.rotate(angle);
+
+        if (isColorCoded) {
+          const st = b.colorState || 'red';
+          const col = st === 'cyan' ? '#38f6ff' : st === 'amber' ? '#ffca3a' : '#ff3b5c';
+          const isOpen = st === 'cyan';
+          const isWarn = st === 'amber';
+          const flashBoost = b.flash ? b.flash * 0.45 : 0;
+
+          if (!isOpen) {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.54)';
+            this.roundRect(ctx, -len * 0.5 - h * 0.4 + 3, -h * 0.5 + 5, len + h * 0.8, h, h * 0.45);
+            ctx.fill();
+          }
+
+          // Outer glow halo
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.strokeStyle = U.rgba(col, (hovered ? 0.65 : isOpen ? 0.22 : 0.34) * pulse + flashBoost);
+          ctx.lineWidth = isOpen ? 8 : 13;
+          this.roundRect(ctx, -len * 0.5 - h * 0.4, -h * 0.5, len + h * 0.8, h, h * 0.45);
+          ctx.stroke();
+          ctx.restore();
+
+          if (isOpen) {
+            // Cyan OPEN gate: hollow translucent energy rails so waves pass cleanly
+            ctx.fillStyle = U.rgba(col, 0.1 + flashBoost * 0.3);
+            this.roundRect(ctx, -len * 0.5 - h * 0.4, -h * 0.5, len + h * 0.8, h, h * 0.45);
+            ctx.fill();
+
+            ctx.setLineDash([7, 6]);
+            ctx.lineDashOffset = -time * 24;
+            ctx.lineWidth = hovered ? 2.6 : 1.9;
+            ctx.strokeStyle = U.rgba(col, 0.92);
+            this.roundRect(ctx, -len * 0.5 - h * 0.4, -h * 0.5, len + h * 0.8, h, h * 0.45);
+            ctx.stroke();
+            ctx.setLineDash([]);
+          } else {
+            // Red BLOCKED or Amber WARNING solid barrier
+            const grad = ctx.createLinearGradient(0, -h * 0.5, 0, h * 0.5);
+            if (isWarn) {
+              grad.addColorStop(0, '#c78c18');
+              grad.addColorStop(0.5, '#6b470c');
+              grad.addColorStop(1, '#3b2405');
+            } else {
+              grad.addColorStop(0, '#b52242');
+              grad.addColorStop(0.5, '#5c1026');
+              grad.addColorStop(1, '#2b0612');
+            }
+            ctx.fillStyle = grad;
+            this.roundRect(ctx, -len * 0.5 - h * 0.4, -h * 0.5, len + h * 0.8, h, h * 0.45);
+            ctx.fill();
+
+            // Animated caution stripes on Amber WARNING barriers
+            if (isWarn) {
+              ctx.save();
+              this.roundRect(ctx, -len * 0.5 - h * 0.4, -h * 0.5, len + h * 0.8, h, h * 0.45);
+              ctx.clip();
+              ctx.strokeStyle = U.rgba('#ffe58a', 0.48 * (0.6 + 0.4 * Math.sin(time * 9)));
+              ctx.lineWidth = 4;
+              const offset = (time * 36) % 24;
+              for (let x = -len * 0.65 + offset; x <= len * 0.65; x += 24) {
+                ctx.beginPath();
+                ctx.moveTo(x, -h);
+                ctx.lineTo(x + 14, h);
+                ctx.stroke();
+              }
+              ctx.restore();
+            }
+
+            ctx.lineWidth = hovered ? 2.6 : 1.9;
+            ctx.strokeStyle = hovered ? '#ffffff' : U.rgba(col, 0.9);
+            this.roundRect(ctx, -len * 0.5 - h * 0.4, -h * 0.5, len + h * 0.8, h, h * 0.45);
+            ctx.stroke();
+          }
+
+          // Countdown progress bar etched along the barrier center
+          if (b.maxTimer > 0) {
+            const pct = U.clamp(b.timer / b.maxTimer, 0, 1);
+            const barW = Math.max(24, len * 0.72);
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+            ctx.fillRect(-barW * 0.5, -2, barW, 4);
+            ctx.fillStyle = U.rgba(col, 0.95);
+            ctx.fillRect(-barW * 0.5, -2, barW * pct, 4);
+          }
+
+          // End-cap anchors
+          ctx.fillStyle = col;
+          ctx.beginPath();
+          ctx.arc(-len * 0.5, 0, 3.6, 0, Math.PI * 2);
+          ctx.arc(len * 0.5, 0, 3.6, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Crisp state label when hovered or in warning state
+          if (hovered || isWarn || b.flash > 0.2) {
+            ctx.rotate(-angle);
+            const label = isOpen ? 'OPEN' : isWarn ? 'WARNING' : 'BLOCKED';
+            ctx.font = '700 8.5px "Cascadia Code", ui-monospace, monospace';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = 'rgba(6, 10, 22, 0.86)';
+            ctx.fillRect(-26, -h * 0.5 - 16, 52, 12);
+            ctx.fillStyle = col;
+            ctx.fillText(label, 0, -h * 0.5 - 10);
+          }
+
+          ctx.restore();
+          continue;
+        }
 
         // Ground shadow
         ctx.fillStyle = 'rgba(0, 0, 0, 0.58)';
@@ -1400,8 +1509,9 @@
         rippleSystem.render(ctx, time);
       }
 
-      // 7. Strategic barriers (stone walls & damping crystal shields)
-      this.drawBarriers(ctx, chamber.barriers, hoverBarrierId, time);
+      // 7. Strategic barriers (stone walls, dampeners, & color-coded dynamic gates)
+      const activeBarriers = state.barrierSystem ? state.barrierSystem.barriers : chamber.barriers;
+      this.drawBarriers(ctx, activeBarriers, hoverBarrierId, time);
 
       // 8. Interactive crystal nodes
       for (const node of nodes) {

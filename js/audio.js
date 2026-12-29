@@ -159,6 +159,14 @@
     playRippleBreach() {
       this.playChime(146.83, 0.2, 0.45);
     }
+
+    playBarrierShift(colorState) {
+      if (colorState === 'cyan') {
+        this.playChime(659.25, 0.08, 0.24);
+      } else if (colorState === 'red') {
+        this.playChime(246.94, 0.08, 0.24);
+      }
+    }
   }
 
   global.CrystalAudio = CrystalAudio;

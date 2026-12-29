@@ -14,6 +14,7 @@
   const waveSystem = new WaveSystem();
   const interferenceSystem = new InterferenceSystem();
   const rippleSystem = new RippleSystem();
+  const barrierSystem = new BarrierSystem();
   const audio = new CrystalAudio();
 
   // Layout & HUD elements
@@ -86,6 +87,7 @@
     waveSystem,
     interferenceSystem,
     rippleSystem,
+    barrierSystem,
     dragState: {
       active: false,
       pending: false,
@@ -138,6 +140,7 @@
     waveSystem.initChamber(state.chamber);
     interferenceSystem.initChamber(state.chamber);
     rippleSystem.initChamber(state.chamber);
+    barrierSystem.initChamber(state.chamber);
 
     elChamberName.textContent = state.chamber.name;
     document.querySelectorAll('.chamber-btn').forEach((btn) => {
@@ -397,13 +400,14 @@
       }
     }
 
-    // 3. Strategic Barriers (stone divider walls & dampener shields)
-    for (const b of state.chamber.barriers) {
+    // 3. Strategic Barriers (stone walls, dampeners, & color-coded dynamic gates)
+    for (const b of barrierSystem.barriers) {
+      if (!barrierSystem.doesBlock(b)) continue;
       const t = U.rayBarrierIntersect(ox, oy, dx, dy, b, 4);
       if (t !== null && t < bestT) {
         bestT = t;
         hitType = 'wall';
-        hitKind = b.kind;
+        hitKind = b.isColorCoded ? b.colorState : b.kind;
         hitNode = null;
       }
     }
@@ -669,8 +673,9 @@
     const activeSplitters = state.nodes.filter((n) => n.type === 'splitter' && n.energized).length;
     const totalSplitters = state.nodes.filter((n) => n.type === 'splitter').length;
     const openSockets = state.sockets.filter((s) => !s.occupiedBy).length;
+    const bStats = barrierSystem.getStats();
     elNodesCount.textContent = `${state.nodes.length} (+${openSockets})`;
-    elBarriersCount.textContent = String(state.chamber.barriers.length);
+    elBarriersCount.textContent = bStats.colorCount > 0 ? `${bStats.openCount}/${bStats.total}` : String(bStats.total);
     elSplittersCount.textContent = `${activeSplitters}/${totalSplitters}`;
     elCancelCount.textContent = String(interStats.destructive);
     elRipplesCount.textContent = rippleStats.hasRipples ? `${rippleStats.active}/${rippleStats.cancelled}` : '0';
@@ -745,18 +750,34 @@
     }
 
     if (state.hoverBarrierId) {
-      const b = state.chamber.barriers.find((x) => x.id === state.hoverBarrierId);
+      const b = barrierSystem.barriers.find((x) => x.id === state.hoverBarrierId);
       if (b) {
         elInspectorCard.classList.add('active');
-        const col = b.kind === 'dampener' ? COLOR_MAP.rose : '#7fa2d4';
-        elInspectorDot.style.background = col;
-        elInspectorDot.style.color = col;
-        elInspectorTitle.textContent = b.label;
-        elInspectorHint.textContent =
-          b.kind === 'dampener'
-            ? 'Crystalline shield absorbs incoming wave energy on contact.'
-            : 'Dense basalt wall blocks wave channels. Route around it.';
-        elInspectorMeta.textContent = `TYPE: ${b.kind.toUpperCase()} BARRIER`;
+        if (b.isColorCoded) {
+          const stCfg = window.BARRIER_STATES[b.colorState];
+          const nextSt = barrierSystem.getNextState(b);
+          const nextCfg = window.BARRIER_STATES[nextSt];
+          elInspectorDot.style.background = stCfg.color;
+          elInspectorDot.style.color = stCfg.color;
+          elInspectorTitle.textContent = b.label;
+          elInspectorHint.textContent =
+            b.colorState === 'cyan'
+              ? 'Open cyan gate — wave beams pass freely until it shifts.'
+              : b.colorState === 'amber'
+                ? `Warning: barrier shifting to ${nextCfg.label} (${nextSt.toUpperCase()}) in ${b.timer.toFixed(1)}s.`
+                : 'Blocked red barrier — stops wave beams until it cycles open.';
+          elInspectorMeta.textContent = `${stCfg.label} (${b.colorState.toUpperCase()}) · NEXT: ${nextCfg.label} · ${b.timer.toFixed(1)}s`;
+        } else {
+          const col = b.kind === 'dampener' ? COLOR_MAP.rose : '#7fa2d4';
+          elInspectorDot.style.background = col;
+          elInspectorDot.style.color = col;
+          elInspectorTitle.textContent = b.label;
+          elInspectorHint.textContent =
+            b.kind === 'dampener'
+              ? 'Crystalline shield absorbs incoming wave energy on contact.'
+              : 'Dense basalt wall blocks wave channels. Route around it.';
+          elInspectorMeta.textContent = `TYPE: ${b.kind.toUpperCase()} BARRIER`;
+        }
         return;
       }
     }
@@ -906,7 +927,7 @@
         return { type: 'socket', index: i };
       }
     }
-    for (const b of state.chamber.barriers) {
+    for (const b of barrierSystem.barriers) {
       const d = U.pointToSegmentDistance(wx, wy, b.x1, b.y1, b.x2, b.y2);
       if (d <= (b.thickness || 24) * 0.5 + 8) {
         return { type: 'barrier', barrier: b };
@@ -1217,7 +1238,12 @@
         if (n.disruptTimer === 0) recoveryNeeded = true;
       }
     }
-    if (recoveryNeeded) recomputeBeams(false);
+    const barriersChanged = barrierSystem.update(dt, waveSystem.speedMultiplier, (b, toggledPass) => {
+      if (toggledPass) {
+        audio.playBarrierShift(b.colorState);
+      }
+    });
+    if (barriersChanged || recoveryNeeded) recomputeBeams(false);
 
     waveSystem.update(dt, state.nodes, (x, y, color, count) => {
       renderer.spawnSparks(x, y, color, count);

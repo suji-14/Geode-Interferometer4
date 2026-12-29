@@ -1,6 +1,15 @@
-# Geode Interferometer — Phase VIII: Crystal Nodes
+# Geode Interferometer — Phase IX: Color-Coded Dynamic Barriers
 
 A 2D strategy/puzzle game environment built with **HTML5 Canvas**, **CSS3**, and vanilla **JavaScript** (zero build tools or external dependencies).
+
+## Phase IX Highlights (Color-Coded Dynamic Barriers)
+- **Dedicated `BarrierSystem` Engine** (`js/barriers.js`): Introduces dynamic color-coded barriers that cycle live during gameplay through three distinct states:
+  - **Red (`BLOCKED`)**: Solid crimson barrier that blocks incoming wave beams.
+  - **Amber (`WARNING`)**: Pulsing caution-striped barrier with a countdown bar warning that a state transition is imminent (still blocks beams).
+  - **Cyan (`OPEN`)**: Translucent dashed energy gate allowing wave beams to pass freely.
+- **Automatic Live Re-Routing**: Whenever a barrier cycles between **Red/Amber** and **Cyan**, optical beams update immediately in real time.
+- **Chamber VII — *Chromatic Gate***: Dedicated timing & routing puzzle featuring 5 synchronized color-coded gates guarding 3 collector geodes.
+- **Live Legend & Telemetry**: Added `Red · Blocked`, `Amber · Warning`, and `Cyan · Open` legend swatches, `open/total` count in the top-bar `Barriers` chip, and live state + countdown readouts on hover.
 
 ## Phase VIII Highlights (Crystal Nodes)
 - **Expanded Crystal Node Network (`N1`–`N10` per chamber)**: Every chamber now features 10 strategically positioned **Crystal Nodes** distributed across the upper, center, lower, left, and right lanes of the playing area.
