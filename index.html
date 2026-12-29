@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Geode Interferometer — Phase IV: Wave Splitters</title>
+  <title>Geode Interferometer — Phase V: Wave Splitter Movement</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -14,7 +14,7 @@
         <span class="brand-gem" aria-hidden="true"></span>
         <div>
           <h1 class="brand-title">Geode Interferometer</h1>
-          <p class="brand-subtitle">Phase IV · <span id="chamber-name">Resonance Entry</span></p>
+          <p class="brand-subtitle">Phase V · <span id="chamber-name">Resonance Entry</span></p>
         </div>
       </div>
 
@@ -37,6 +37,10 @@
         <div class="metric-chip">
           <span class="metric-label">Splitters</span>
           <span class="metric-value metric-violet" id="metric-splitters">0</span>
+        </div>
+        <div class="metric-chip">
+          <span class="metric-label">Moves</span>
+          <span class="metric-value metric-cyan" id="metric-moves">0</span>
         </div>
         <div class="metric-chip">
           <span class="metric-label">Waves</span>
@@ -88,11 +92,11 @@
         </div>
 
         <div class="panel-section key-hints">
-          <span><kbd>Click</kbd> Rotate +45°</span>
-          <span><kbd>R-Click</kbd> Rotate −45°</span>
+          <span><kbd>Drag</kbd> Move Splitter</span>
+          <span><kbd>WASD</kbd> Move Node</span>
+          <span><kbd>Tab</kbd> Next Splitter</span>
           <span><kbd>F</kbd> Split Mode</span>
           <span><kbd>Space</kbd> Emit Wave</span>
-          <span><kbd>R</kbd> Reset</span>
         </div>
       </aside>
 
@@ -132,6 +136,9 @@
         </button>
         <button class="hud-btn splitter-mode-btn" data-mode="placeSplitter" id="btn-mode-splitter" title="Place a special dual-path Wave Splitter on an empty socket (4)">
           <span class="btn-glyph">⑂</span> Splitter
+        </button>
+        <button class="hud-btn move-mode-btn" data-mode="move" id="btn-mode-move" title="Move Wave Splitters between available rune sockets using drag, click, or WASD (5)">
+          <span class="btn-glyph">✥</span> Move
         </button>
         <button class="hud-btn" data-mode="remove" id="btn-mode-remove" title="Reclaim a placed node shard (3)">
           <span class="btn-glyph">×</span> Reclaim

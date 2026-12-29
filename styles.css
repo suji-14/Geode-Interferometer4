@@ -484,6 +484,13 @@ kbd {
   box-shadow: 0 0 14px rgba(188, 114, 255, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.16);
 }
 
+.move-mode-btn.active {
+  color: #e8fff8;
+  background: linear-gradient(135deg, rgba(22, 118, 128, 0.9), rgba(78, 56, 152, 0.85));
+  border-color: rgba(96, 250, 224, 0.82);
+  box-shadow: 0 0 14px rgba(72, 255, 210, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
 .hud-btn:disabled {
   opacity: 0.42;
   cursor: not-allowed;

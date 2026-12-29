@@ -854,21 +854,35 @@
       ctx.restore();
     }
 
-    drawSockets(ctx, sockets, mode, hoverSocketIdx, time) {
+    drawSockets(ctx, sockets, mode, hoverSocketIdx, time, moveHighlightActive, snapSocketIdx) {
       for (let i = 0; i < sockets.length; i++) {
         const s = sockets[i];
         if (s.occupiedBy) continue;
-        const hovered = i === hoverSocketIdx;
-        const pulse = 0.55 + 0.45 * Math.sin(time * 3 + i);
+        const hovered = i === hoverSocketIdx || i === snapSocketIdx;
+        const pulse = 0.55 + 0.45 * Math.sin(time * 3.4 + i);
         const activePlace = mode === 'place' || mode === 'placeSplitter';
-        const socketColor = mode === 'placeSplitter' ? COLOR_MAP.violet : COLOR_MAP.cyan;
+        const activeMove = moveHighlightActive;
+        const socketColor = activeMove
+          ? COLOR_MAP.emerald
+          : mode === 'placeSplitter'
+            ? COLOR_MAP.violet
+            : COLOR_MAP.cyan;
 
         ctx.save();
         ctx.translate(s.x, s.y);
 
+        // Pulsing magnetic halo when a Wave Splitter is ready to move here
+        if (activeMove) {
+          ctx.beginPath();
+          ctx.arc(0, 0, hovered ? 32 : 25 + pulse * 4, 0, Math.PI * 2);
+          ctx.strokeStyle = U.rgba(COLOR_MAP.emerald, hovered ? 0.9 : 0.25 + 0.22 * pulse);
+          ctx.lineWidth = hovered ? 2.2 : 1.2;
+          ctx.stroke();
+        }
+
         ctx.beginPath();
         ctx.arc(0, 0, hovered ? 24 : 20, 0, Math.PI * 2);
-        ctx.fillStyle = activePlace
+        ctx.fillStyle = activePlace || activeMove
           ? U.rgba(socketColor, hovered ? 0.26 : 0.1 * pulse)
           : 'rgba(10, 18, 36, 0.48)';
         ctx.fill();
@@ -876,8 +890,8 @@
         ctx.beginPath();
         ctx.arc(0, 0, 19, 0, Math.PI * 2);
         ctx.setLineDash([4, 4]);
-        ctx.strokeStyle = activePlace
-          ? U.rgba(socketColor, hovered ? 0.98 : 0.5 + 0.24 * pulse)
+        ctx.strokeStyle = activePlace || activeMove
+          ? U.rgba(socketColor, hovered ? 0.98 : 0.52 + 0.24 * pulse)
           : U.rgba('#8ccbff', hovered ? 0.62 : 0.26);
         ctx.lineWidth = hovered ? 2.1 : 1.25;
         ctx.stroke();
@@ -893,6 +907,16 @@
           ctx.lineTo(6, 6);
           ctx.strokeStyle = U.rgba('#f0d8ff', hovered ? 0.98 : 0.68);
           ctx.lineWidth = 1.6;
+          ctx.stroke();
+        } else if (activeMove) {
+          // Target anchor crosshair inside move destination socket
+          ctx.beginPath();
+          ctx.moveTo(-6, 0);
+          ctx.lineTo(6, 0);
+          ctx.moveTo(0, -6);
+          ctx.lineTo(0, 6);
+          ctx.strokeStyle = U.rgba('#d8fff4', hovered ? 0.98 : 0.65);
+          ctx.lineWidth = 1.5;
           ctx.stroke();
         } else {
           ctx.beginPath();
@@ -910,13 +934,64 @@
       }
     }
 
+    drawMovePreview(ctx, dragState, nodes, time) {
+      if (!dragState || !dragState.active) return;
+      const node = nodes.find((n) => n.id === dragState.nodeId);
+      if (!node) return;
+
+      const tx = dragState.snapTarget ? dragState.snapTarget.x : dragState.worldX;
+      const ty = dragState.snapTarget ? dragState.snapTarget.y : dragState.worldY;
+      const valid = Boolean(dragState.snapTarget);
+
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+
+      // Animated dashed tether from original crystal node position to target
+      ctx.beginPath();
+      ctx.moveTo(node.x, node.y);
+      ctx.lineTo(tx, ty);
+      ctx.setLineDash([7, 7]);
+      ctx.lineDashOffset = -time * 36;
+      ctx.lineWidth = valid ? 2.6 : 1.6;
+      ctx.strokeStyle = U.rgba(valid ? COLOR_MAP.emerald : COLOR_MAP.violet, valid ? 0.88 : 0.55);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Ghost preview of the Wave Splitter at cursor/snapped destination
+      ctx.translate(tx, ty);
+      ctx.beginPath();
+      ctx.arc(0, 0, valid ? 28 : 22, 0, Math.PI * 2);
+      ctx.fillStyle = U.rgba(valid ? COLOR_MAP.emerald : COLOR_MAP.violet, 0.16);
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = U.rgba(valid ? COLOR_MAP.emerald : COLOR_MAP.violet, 0.85);
+      ctx.stroke();
+
+      const splitCfg = U.getSplitConfig(node.splitMode);
+      const rad = U.degToRad(node.angle);
+      const spread = U.degToRad(splitCfg.spread);
+      ctx.rotate(rad);
+      for (const sAng of [-spread, spread]) {
+        ctx.save();
+        ctx.rotate(sAng);
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(24, 0);
+        ctx.strokeStyle = U.rgba(sAng < 0 ? COLOR_MAP.cyan : COLOR_MAP.violet, 0.9);
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+
     drawNode(ctx, node, time, isSelected, isHovered) {
       const powered = node.type === 'emitter' || node.energized;
       const pulse = 0.8 + 0.2 * Math.sin(time * (powered ? 4.2 : 2.1) + node.x * 0.02);
       const rad = U.degToRad(node.visualAngle !== undefined ? node.visualAngle : node.angle);
 
       ctx.save();
-      ctx.translate(node.x, node.y);
+      ctx.translate(node.visualX !== undefined ? node.visualX : node.x, node.visualY !== undefined ? node.visualY : node.y);
 
       // Ambient glow bloom
       ctx.save();
@@ -1163,6 +1238,7 @@
         showGrid,
         resonanceRatio,
         waveSystem,
+        dragState,
       } = state;
 
       if (this.cachedChamberId !== chamber.id) {
@@ -1199,8 +1275,11 @@
         this.drawAmbientCluster(ctx, cluster, time);
       }
 
-      // 5. Empty placeable rune sockets
-      this.drawSockets(ctx, sockets, mode, hoverSocketIdx, time);
+      // 5. Empty placeable & movable rune sockets
+      const selectedNode = selectedId ? nodes.find((n) => n.id === selectedId) : null;
+      const moveHighlightActive = Boolean((dragState && dragState.active) || (mode === 'move' && selectedNode && selectedNode.type === 'splitter'));
+      const snapSocketIdx = dragState && dragState.active && dragState.snapTarget && dragState.snapTarget.kind === 'socket' ? dragState.snapTarget.index : -1;
+      this.drawSockets(ctx, sockets, mode, hoverSocketIdx, time, moveHighlightActive, snapSocketIdx);
 
       // 6. Live interferometer beams & crossing interference rings
       this.drawBeams(ctx, beamSegments, interferences, time);
@@ -1212,6 +1291,9 @@
       for (const node of nodes) {
         this.drawNode(ctx, node, time, node.id === selectedId, node.id === hoverId);
       }
+
+      // 8b. Live drag-drop Wave Splitter movement preview tether
+      this.drawMovePreview(ctx, dragState, nodes, time);
 
       // 9. Atmospheric spores & impact sparks
       this.drawParticles(ctx, time);

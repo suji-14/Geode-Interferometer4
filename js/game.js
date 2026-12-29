@@ -20,6 +20,7 @@
   const elNodesCount = document.getElementById('metric-nodes');
   const elBarriersCount = document.getElementById('metric-barriers');
   const elSplittersCount = document.getElementById('metric-splitters');
+  const elMovesCount = document.getElementById('metric-moves');
   const elWavesCount = document.getElementById('metric-waves');
   const elLinks = document.getElementById('metric-links');
   const elResonance = document.getElementById('metric-resonance');
@@ -73,19 +74,33 @@
     connectedCollectors: 0,
     totalCollectors: 0,
     resonanceRatio: 0,
+    moves: 0,
     harmonized: false,
     bannerDismissed: false,
     nextPlacedUid: 1,
     waveSystem,
+    dragState: {
+      active: false,
+      pending: false,
+      nodeId: null,
+      startX: 0,
+      startY: 0,
+      worldX: 0,
+      worldY: 0,
+      snapTarget: null,
+    },
   };
 
   function cloneNodes(chamber) {
     return chamber.nodes.map((n) => ({
       ...n,
+      visualX: n.x,
+      visualY: n.y,
       visualAngle: n.angle,
       energized: n.type === 'emitter',
       hitPower: 0,
       placed: false,
+      movable: n.type === 'splitter',
     }));
   }
 
@@ -100,9 +115,14 @@
     state.hoverBarrierId = null;
     state.hoverChannelId = null;
     state.hoverSocketIdx = -1;
+    state.moves = 0;
     state.harmonized = false;
     state.bannerDismissed = false;
     state.nextPlacedUid = 1;
+    state.dragState.active = false;
+    state.dragState.pending = false;
+    state.dragState.nodeId = null;
+    state.dragState.snapTarget = null;
 
     waveSystem.initChamber(state.chamber);
 
@@ -160,14 +180,20 @@
   }
 
   function updateCursor() {
-    if ((state.mode === 'place' || state.mode === 'placeSplitter') && state.hoverSocketIdx >= 0 && state.shards > 0) {
+    if (state.dragState.active) {
+      canvas.style.cursor = 'grabbing';
+    } else if ((state.mode === 'place' || state.mode === 'placeSplitter') && state.hoverSocketIdx >= 0 && state.shards > 0) {
       canvas.style.cursor = 'copy';
+    } else if (state.mode === 'move' && state.hoverSocketIdx >= 0 && getSelectedSplitter()) {
+      canvas.style.cursor = 'move';
     } else if (state.hoverId) {
       const n = state.nodes.find((x) => x.id === state.hoverId);
       if (state.mode === 'remove' && n && !n.fixed) {
         canvas.style.cursor = 'not-allowed';
+      } else if (state.mode === 'move' && n && n.type === 'splitter') {
+        canvas.style.cursor = 'grab';
       } else if (n && n.type !== 'collector') {
-        canvas.style.cursor = 'pointer';
+        canvas.style.cursor = n.type === 'splitter' ? 'grab' : 'pointer';
       } else {
         canvas.style.cursor = 'default';
       }
@@ -176,6 +202,151 @@
     } else {
       canvas.style.cursor = 'default';
     }
+  }
+
+  function getSelectedSplitter() {
+    const n = state.selectedId ? state.nodes.find((x) => x.id === state.selectedId) : null;
+    return n && n.type === 'splitter' ? n : null;
+  }
+
+  /**
+   * Ensure a socket exists at (x, y) so a vacated splitter position stays reusable.
+   */
+  function ensureSocketAt(x, y) {
+    let idx = state.sockets.findIndex((s) => U.dist(s.x, s.y, x, y) < 12);
+    if (idx === -1) {
+      state.sockets.push({ x, y, occupiedBy: null });
+      idx = state.sockets.length - 1;
+    }
+    return idx;
+  }
+
+  function findMoveSnapTarget(wx, wy, movingNodeId) {
+    let best = null;
+    let bestDist = 48;
+    for (let i = 0; i < state.sockets.length; i++) {
+      const s = state.sockets[i];
+      if (s.occupiedBy) continue;
+      const d = U.dist(wx, wy, s.x, s.y);
+      if (d < bestDist) {
+        bestDist = d;
+        best = { kind: 'socket', index: i, x: s.x, y: s.y };
+      }
+    }
+    for (const n of state.nodes) {
+      if (n.id === movingNodeId || n.type !== 'splitter') continue;
+      const d = U.dist(wx, wy, n.x, n.y);
+      if (d < bestDist) {
+        bestDist = d;
+        best = { kind: 'swap', nodeId: n.id, x: n.x, y: n.y };
+      }
+    }
+    return best;
+  }
+
+  function spawnMoveTrail(x1, y1, x2, y2, color) {
+    const steps = 6;
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      renderer.spawnSparks(U.lerp(x1, x2, t), U.lerp(y1, y2, t), color, 2);
+    }
+  }
+
+  function moveSplitterToSocket(node, socketIdx) {
+    const targetSocket = state.sockets[socketIdx];
+    if (!node || node.type !== 'splitter' || !targetSocket || targetSocket.occupiedBy) return false;
+
+    const oldX = node.x;
+    const oldY = node.y;
+    const prevSocketIdx = ensureSocketAt(oldX, oldY);
+    state.sockets[prevSocketIdx].occupiedBy = null;
+
+    node.x = targetSocket.x;
+    node.y = targetSocket.y;
+    targetSocket.occupiedBy = node.id;
+    state.moves += 1;
+
+    spawnMoveTrail(oldX, oldY, node.x, node.y, COLOR_MAP.emerald);
+    audio.playMove();
+    recomputeBeams(false);
+    return true;
+  }
+
+  function swapSplitters(nodeA, nodeB) {
+    if (!nodeA || !nodeB || nodeA.id === nodeB.id || nodeA.type !== 'splitter' || nodeB.type !== 'splitter') return false;
+    const ax = nodeA.x;
+    const ay = nodeA.y;
+    const bx = nodeB.x;
+    const by = nodeB.y;
+    const sockA = ensureSocketAt(ax, ay);
+    const sockB = ensureSocketAt(bx, by);
+
+    nodeA.x = bx;
+    nodeA.y = by;
+    nodeB.x = ax;
+    nodeB.y = ay;
+    state.sockets[sockA].occupiedBy = nodeB.id;
+    state.sockets[sockB].occupiedBy = nodeA.id;
+    state.moves += 1;
+
+    spawnMoveTrail(ax, ay, bx, by, COLOR_MAP.violet);
+    audio.playMove();
+    recomputeBeams(false);
+    return true;
+  }
+
+  function moveSelectedSplitterByDirection(dirX, dirY) {
+    let splitter = getSelectedSplitter();
+    if (!splitter) {
+      splitter = state.nodes.find((n) => n.type === 'splitter');
+      if (!splitter) return;
+      state.selectedId = splitter.id;
+    }
+
+    const candidates = [];
+    for (let i = 0; i < state.sockets.length; i++) {
+      const s = state.sockets[i];
+      if (s.occupiedBy) continue;
+      candidates.push({ kind: 'socket', index: i, x: s.x, y: s.y });
+    }
+    for (const n of state.nodes) {
+      if (n.id === splitter.id || n.type !== 'splitter') continue;
+      candidates.push({ kind: 'swap', node: n, x: n.x, y: n.y });
+    }
+
+    let best = null;
+    let bestScore = Infinity;
+    for (const c of candidates) {
+      const vx = c.x - splitter.x;
+      const vy = c.y - splitter.y;
+      const d = Math.hypot(vx, vy);
+      if (d < 8) continue;
+      const align = (vx * dirX + vy * dirY) / d;
+      if (align < 0.25) continue;
+      const score = d + (1 - align) * 260;
+      if (score < bestScore) {
+        bestScore = score;
+        best = c;
+      }
+    }
+
+    if (!best) return;
+    if (best.kind === 'socket') {
+      moveSplitterToSocket(splitter, best.index);
+    } else {
+      swapSplitters(splitter, best.node);
+    }
+  }
+
+  function cycleSelectedSplitter() {
+    const splitters = state.nodes.filter((n) => n.type === 'splitter');
+    if (splitters.length === 0) return;
+    const curIdx = splitters.findIndex((s) => s.id === state.selectedId);
+    const next = splitters[(curIdx + 1) % splitters.length];
+    state.selectedId = next.id;
+    renderer.spawnSparks(next.x, next.y, COLOR_MAP.violet, 6);
+    syncHud();
+    updateCursor();
   }
 
   /**
@@ -435,6 +606,7 @@
     elNodesCount.textContent = String(state.nodes.length);
     elBarriersCount.textContent = String(state.chamber.barriers.length);
     elSplittersCount.textContent = `${activeSplitters}/${totalSplitters}`;
+    elMovesCount.textContent = String(state.moves);
     elWavesCount.textContent = String(waveStats.totalEntities);
     elLinks.textContent = `${state.connectedCollectors} / ${state.totalCollectors}`;
     elResonance.textContent = `${Math.round(state.resonanceRatio * 100)}%`;
@@ -470,8 +642,8 @@
       } else if (node.type === 'splitter') {
         const cfg = U.getSplitConfig(node.splitMode);
         const deg = Math.round(U.normAngle(U.degToRad(node.angle)) * (180 / Math.PI));
-        elInspectorHint.textContent = 'Divides incoming wave into cyan + violet paths. Press F to switch pattern.';
-        elInspectorMeta.textContent = `${cfg.label.toUpperCase()} (±${cfg.spread}°) · ${deg}°`;
+        elInspectorHint.textContent = 'Drag or press WASD to move between sockets. Click rotates; F switches split mode.';
+        elInspectorMeta.textContent = `${cfg.label.toUpperCase()} (±${cfg.spread}°) · ${deg}° · MOVABLE`;
       } else {
         elInspectorHint.textContent = 'Click to rotate +45°, Right-Click or Q/E to counter-rotate.';
         const deg = Math.round(U.normAngle(U.degToRad(node.angle)) * (180 / Math.PI));
@@ -500,18 +672,21 @@
     if (state.hoverSocketIdx >= 0) {
       elInspectorCard.classList.add('active');
       const isSplitPlace = state.mode === 'placeSplitter';
-      elInspectorDot.style.background = isSplitPlace ? COLOR_MAP.violet : COLOR_MAP.cyan;
-      elInspectorDot.style.color = isSplitPlace ? COLOR_MAP.violet : COLOR_MAP.cyan;
+      const activeSplitter = getSelectedSplitter();
+      const canMoveHere = state.mode === 'move' && activeSplitter;
+      elInspectorDot.style.background = canMoveHere ? COLOR_MAP.emerald : isSplitPlace ? COLOR_MAP.violet : COLOR_MAP.cyan;
+      elInspectorDot.style.color = elInspectorDot.style.background;
       elInspectorTitle.textContent = 'Empty Rune Socket';
-      elInspectorHint.textContent =
-        state.mode === 'place' || isSplitPlace
+      elInspectorHint.textContent = canMoveHere
+        ? `Click to move ${activeSplitter.label} to this rune socket.`
+        : state.mode === 'place' || isSplitPlace
           ? state.shards > 0
             ? isSplitPlace
               ? 'Click to mount a dual-path Wave Splitter (-1 shard).'
               : 'Click to place a rotatable Quartz Deflector (-1 shard).'
             : 'No prism shards left. Reclaim a placed node first.'
-          : 'Choose Prism (2) or Splitter (4) to place a new crystal node here.';
-      elInspectorMeta.textContent = `SHARDS AVAILABLE: ${state.shards}`;
+          : 'Drag any Wave Splitter here, or choose Prism (2) / Splitter (4) to place.';
+      elInspectorMeta.textContent = canMoveHere ? 'MOVE DESTINATION · READY' : `SHARDS AVAILABLE: ${state.shards}`;
       return;
     }
 
@@ -566,10 +741,13 @@
       splitMode: isSplitter ? 'fork90' : undefined,
       x: socket.x,
       y: socket.y,
+      visualX: socket.x,
+      visualY: socket.y,
       angle: 0,
       visualAngle: 0,
       color: isSplitter ? COLOR_MAP.violet : COLOR_MAP.cyan,
       fixed: false,
+      movable: isSplitter,
       placed: true,
       energized: false,
       hitPower: 0,
@@ -627,9 +805,28 @@
     return renderer.screenToWorld(evt.clientX - rect.left, evt.clientY - rect.top);
   }
 
-  // Pointer handlers
+  // Pointer handlers (support both click-to-rotate and smooth drag-to-move for splitters)
   canvas.addEventListener('pointermove', (evt) => {
     const pt = getPointerWorld(evt);
+    state.dragState.worldX = pt.x;
+    state.dragState.worldY = pt.y;
+
+    if (state.dragState.pending && state.dragState.nodeId) {
+      if (U.dist(pt.x, pt.y, state.dragState.startX, state.dragState.startY) > 10) {
+        state.dragState.active = true;
+        state.dragState.pending = false;
+      }
+    }
+
+    if (state.dragState.active) {
+      state.dragState.snapTarget = findMoveSnapTarget(pt.x, pt.y, state.dragState.nodeId);
+      state.hoverSocketIdx =
+        state.dragState.snapTarget && state.dragState.snapTarget.kind === 'socket' ? state.dragState.snapTarget.index : -1;
+      updateCursor();
+      syncHud();
+      return;
+    }
+
     const hit = hitTest(pt.x, pt.y);
     state.hoverId = hit && hit.type === 'node' ? hit.node.id : null;
     state.hoverSocketIdx = hit && hit.type === 'socket' ? hit.index : -1;
@@ -684,13 +881,83 @@
       return;
     }
 
+    if (state.mode === 'move') {
+      if (hit && hit.type === 'node' && hit.node.type === 'splitter') {
+        const curSplitter = getSelectedSplitter();
+        if (curSplitter && curSplitter.id !== hit.node.id) {
+          swapSplitters(curSplitter, hit.node);
+          state.selectedId = curSplitter.id;
+          return;
+        }
+        state.selectedId = hit.node.id;
+        state.dragState.pending = true;
+        state.dragState.nodeId = hit.node.id;
+        state.dragState.startX = pt.x;
+        state.dragState.startY = pt.y;
+        state.dragState.worldX = pt.x;
+        state.dragState.worldY = pt.y;
+        syncHud();
+        return;
+      }
+      if (hit && hit.type === 'socket') {
+        const activeSplitter = getSelectedSplitter();
+        if (activeSplitter) {
+          moveSplitterToSocket(activeSplitter, hit.index);
+        }
+        return;
+      }
+      state.selectedId = hit && hit.type === 'node' ? hit.node.id : null;
+      syncHud();
+      return;
+    }
+
+    // Default Rotate mode: click rotates, drag on a Wave Splitter moves it!
     if (hit && hit.type === 'node') {
       state.selectedId = hit.node.id;
-      rotateNode(hit.node, evt.shiftKey ? -45 : 45);
+      if (hit.node.type === 'splitter') {
+        state.dragState.pending = true;
+        state.dragState.nodeId = hit.node.id;
+        state.dragState.startX = pt.x;
+        state.dragState.startY = pt.y;
+        state.dragState.worldX = pt.x;
+        state.dragState.worldY = pt.y;
+      } else {
+        rotateNode(hit.node, evt.shiftKey ? -45 : 45);
+      }
     } else {
       state.selectedId = null;
       syncHud();
     }
+  });
+
+  window.addEventListener('pointerup', (evt) => {
+    if (!state.dragState.active && !state.dragState.pending) return;
+
+    const wasDrag = state.dragState.active;
+    const node = state.nodes.find((n) => n.id === state.dragState.nodeId);
+    const snap = state.dragState.snapTarget;
+
+    state.dragState.active = false;
+    state.dragState.pending = false;
+    state.dragState.nodeId = null;
+    state.dragState.snapTarget = null;
+
+    if (node) {
+      if (wasDrag) {
+        if (snap && snap.kind === 'socket') {
+          moveSplitterToSocket(node, snap.index);
+        } else if (snap && snap.kind === 'swap') {
+          const other = state.nodes.find((n) => n.id === snap.nodeId);
+          swapSplitters(node, other);
+        }
+      } else if (state.mode === 'rotate') {
+        // Short click without drag rotates as expected
+        rotateNode(node, evt.shiftKey ? -45 : 45);
+      }
+    }
+
+    updateCursor();
+    syncHud();
   });
 
   canvas.addEventListener('contextmenu', (evt) => evt.preventDefault());
@@ -716,6 +983,15 @@
     if (k === '2') return setMode('place');
     if (k === '3') return setMode('remove');
     if (k === '4') return setMode('placeSplitter');
+    if (k === '5') return setMode('move');
+    if (evt.code === 'Tab') {
+      evt.preventDefault();
+      return cycleSelectedSplitter();
+    }
+    if (k === 'w' || (evt.shiftKey && k === 'arrowup')) return moveSelectedSplitterByDirection(0, -1);
+    if (k === 's' || (evt.shiftKey && k === 'arrowdown')) return moveSelectedSplitterByDirection(0, 1);
+    if (k === 'a' || (evt.shiftKey && k === 'arrowleft')) return moveSelectedSplitterByDirection(-1, 0);
+    if (k === 'd' || (evt.shiftKey && k === 'arrowright')) return moveSelectedSplitterByDirection(1, 0);
     if (k === 'f') {
       const targetId = state.selectedId || state.hoverId;
       const node = targetId ? state.nodes.find((n) => n.id === targetId) : null;
@@ -792,6 +1068,14 @@
     elapsed += dt;
 
     for (const n of state.nodes) {
+      if (n.visualX === undefined) n.visualX = n.x;
+      if (n.visualY === undefined) n.visualY = n.y;
+      const moveLerp = Math.min(1, dt * 14);
+      n.visualX += (n.x - n.visualX) * moveLerp;
+      n.visualY += (n.y - n.visualY) * moveLerp;
+      if (Math.abs(n.x - n.visualX) < 0.25) n.visualX = n.x;
+      if (Math.abs(n.y - n.visualY) < 0.25) n.visualY = n.y;
+
       const diff = U.angleDiff(U.degToRad(n.visualAngle), U.degToRad(n.angle)) * (180 / Math.PI);
       if (Math.abs(diff) > 0.1) {
         n.visualAngle += diff * Math.min(1, dt * 16);

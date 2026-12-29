@@ -133,6 +133,11 @@
       this.playChime(493.88, 0.15, 0.32);
       setTimeout(() => this.playChime(739.99, 0.14, 0.42), 45);
     }
+
+    playMove() {
+      this.playChime(392.0, 0.13, 0.24);
+      setTimeout(() => this.playChime(523.25, 0.12, 0.34), 40);
+    }
   }
 
   global.CrystalAudio = CrystalAudio;

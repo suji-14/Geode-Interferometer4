@@ -1,6 +1,12 @@
-# Geode Interferometer — Phase IV: Wave Splitters
+# Geode Interferometer — Phase V: Wave Splitter Movement
 
 A 2D strategy/puzzle game environment built with **HTML5 Canvas**, **CSS3**, and vanilla **JavaScript** (zero build tools or external dependencies).
+
+## Phase V Highlights (Wave Splitter Movement)
+- **Mouse Drag & Drop + Click-to-Move**: Drag any Wave Splitter directly onto an empty rune socket (works in both **Rotate** and **Move** modes), or select a splitter in **Move (`5`)** mode and click any highlighted destination socket. Dragging or clicking onto another Wave Splitter swaps both positions.
+- **Keyboard Movement (`WASD` / `Shift+Arrows`)**: Press **`Tab`** to cycle between Wave Splitters, then press **`W` / `A` / `S` / `D`** (or **`Shift + Arrow`**) to glide the selected splitter to the nearest available crystal node or rune socket in that direction.
+- **Reusable Vacated Sockets**: Whenever a Wave Splitter leaves a position, that anchor automatically becomes an available rune socket so splitters can always move back or swap freely.
+- **Smooth Glide & Visual Feedback**: Animated position easing (`visualX`/`visualY`), dashed preview tether, ghost Y-splitter snap target, magnetic emerald halos around valid destination sockets, particle movement trails, and a live **`Moves`** counter in the top bar.
 
 ## Phase IV Highlights (Wave Splitters)
 - **Special Dual-Path Wave Splitters**: Divide incoming energy waves into two distinct, color-coded outgoing paths (**Path A** cyan harmonic, **Path B** violet harmonic).
@@ -45,7 +51,10 @@ A 2D strategy/puzzle game environment built with **HTML5 Canvas**, **CSS3**, and
 - **Click** a crystal: Rotate +45°
 - **Right-Click** / **Shift + Click** / **Mouse Wheel**: Rotate −45° / fine tune
 - **Q / E** or **Left / Right Arrows**: Rotate selected/hovered crystal
-- **1 / 2 / 3 / 4**: Switch mode (`Rotate` / `Place Prism` / `Reclaim` / `Place Splitter`)
+- **1 / 2 / 3 / 4 / 5**: Switch mode (`Rotate` / `Place Prism` / `Reclaim` / `Place Splitter` / `Move`)
+- **Drag** Wave Splitter: Move to any empty rune socket or swap with another splitter
+- **WASD** / **Shift + Arrows**: Move selected Wave Splitter to nearest available socket in that direction
+- **Tab**: Cycle selection through Wave Splitters
 - **F**: Cycle selected Wave Splitter mode (`V-Fork ±45°` / `T-Split ±90°` / `Wide Y ±60°`)
 - **G**: Toggle tactical alignment grid
 - **C**: Toggle wave channel highlights
