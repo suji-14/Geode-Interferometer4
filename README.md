@@ -1,6 +1,13 @@
-# Geode Interferometer — Phase XIX: Restart & Level Navigation
+# Geode Interferometer — Phase XX (Final Edition)
 
-A 2D strategy/puzzle game environment built with **HTML5 Canvas**, **CSS3**, and vanilla **JavaScript** (zero build tools or external dependencies).
+A 2D strategy/puzzle game built with **HTML5 Canvas**, **CSS3**, and vanilla **JavaScript** (zero build tools or external dependencies).
+
+## How to Play (Quick Guide)
+1. **Split Waves**: Click or drag **Wave Splitters** (`V-Fork`, `T-Split`, `Wide Y` via `F` or Double-Click) to divide incoming beams into two paths toward the **Target Geodes**.
+2. **Cancel Destructive Ripples**: Route split waves across red **Destructive Ripple** channels to cancel them mid-flight (`+100` pts). Cancel all required ripples to **Win**!
+3. **Time Color-Coded Barriers**: Watch **Red (`BLOCKED`) → Amber (`WARNING`) → Cyan (`OPEN`)** gates and adjust your splitters in rhythm.
+4. **Avoid Moving Crystal Hazards**: In **Level 2 (`L2`)**, patrolling **Resonant Crystal Shards** disturb wave patterns and lock nearby nodes—reposition your splitters around them or converge 2+ beams to stabilize them.
+5. **Watch Your Lives & Timer**: If too many ripples reach the target (`Lives = 0`) or the `90s` timer runs out, you **Lose**—click **Restart** (`R`) or **Main Menu** (`Menu`) anytime.
 
 ## Phase XIX Highlights (Restart & Level Navigation)
 - **Restart Button**: **`Restart`** button in the bottom dock (`R`) and outcome banner to immediately restart the current level.
