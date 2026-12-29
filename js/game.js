@@ -488,10 +488,6 @@
     }
 
     // 3. Strategic Barriers (stone walls, dampeners, & color-coded dynamic gates)
-    const hs = shardSystem.hitTest(wx, wy);
-    if (hs) {
-      return { type: 'hazardShard', shard: hs };
-    }
     for (const b of barrierSystem.barriers) {
       if (!barrierSystem.doesBlock(b)) continue;
       const t = U.rayBarrierIntersect(ox, oy, dx, dy, b, 4);
