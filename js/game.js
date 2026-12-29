@@ -11,6 +11,7 @@
 
   const canvas = document.getElementById('cave-canvas');
   const renderer = new CaveRenderer(canvas);
+  const waveSystem = new WaveSystem();
   const audio = new CrystalAudio();
 
   // Layout & HUD elements
@@ -18,6 +19,7 @@
   const elChamberName = document.getElementById('chamber-name');
   const elNodesCount = document.getElementById('metric-nodes');
   const elBarriersCount = document.getElementById('metric-barriers');
+  const elWavesCount = document.getElementById('metric-waves');
   const elLinks = document.getElementById('metric-links');
   const elResonance = document.getElementById('metric-resonance');
   const elShards = document.getElementById('metric-shards');
@@ -31,9 +33,18 @@
   const elBtnGrid = document.getElementById('btn-grid');
   const elBtnChannels = document.getElementById('btn-channels');
   const elBtnLegend = document.getElementById('btn-legend');
+  const elBtnPulse = document.getElementById('btn-pulse');
+  const elBtnSpeed = document.getElementById('btn-speed');
   const elBtnAudio = document.getElementById('btn-audio');
   const elBtnNext = document.getElementById('btn-next-chamber');
   const elBtnDismiss = document.getElementById('btn-dismiss-banner');
+
+  const SPEED_STEPS = [
+    { mult: 1.0, label: 'Speed: 1×' },
+    { mult: 1.65, label: 'Speed: 1.6×' },
+    { mult: 0.5, label: 'Speed: 0.5×' },
+  ];
+  let speedIdx = 0;
 
   const NODE_HIT_RADIUS = 34;
   const NODE_BEAM_RADIUS = 24;
@@ -53,6 +64,7 @@
     selectedId: null,
     hoverId: null,
     hoverBarrierId: null,
+    hoverChannelId: null,
     hoverSocketIdx: -1,
     beamSegments: [],
     interferences: [],
@@ -62,6 +74,7 @@
     harmonized: false,
     bannerDismissed: false,
     nextPlacedUid: 1,
+    waveSystem,
   };
 
   function cloneNodes(chamber) {
@@ -83,10 +96,13 @@
     state.selectedId = null;
     state.hoverId = null;
     state.hoverBarrierId = null;
+    state.hoverChannelId = null;
     state.hoverSocketIdx = -1;
     state.harmonized = false;
     state.bannerDismissed = false;
     state.nextPlacedUid = 1;
+
+    waveSystem.initChamber(state.chamber);
 
     elChamberName.textContent = state.chamber.name;
     document.querySelectorAll('.chamber-btn').forEach((btn) => {
@@ -120,6 +136,25 @@
     elBtnLegend.classList.toggle('active', state.showLegend);
     elWorkspace.classList.toggle('legend-collapsed', !state.showLegend);
     requestAnimationFrame(() => renderer.resize());
+  }
+
+  function emitWaveSurge() {
+    waveSystem.emitBurst();
+    audio.playWavePulse();
+    for (const n of state.nodes) {
+      if (n.type === 'emitter') {
+        renderer.spawnSparks(n.x, n.y, n.color, 10);
+      }
+    }
+    syncHud();
+  }
+
+  function cycleWaveSpeed() {
+    speedIdx = (speedIdx + 1) % SPEED_STEPS.length;
+    const step = SPEED_STEPS[speedIdx];
+    waveSystem.speedMultiplier = step.mult;
+    elBtnSpeed.textContent = step.label;
+    elBtnSpeed.classList.toggle('active', step.mult !== 1.0);
   }
 
   function updateCursor() {
@@ -343,6 +378,7 @@
 
     state.beamSegments = segments;
     state.interferences = interferences;
+    waveSystem.syncWithBeams(state.nodes, segments);
 
     const collectors = state.nodes.filter((n) => n.type === 'collector');
     const energizedCollectors = collectors.filter((n) => n.energized);
@@ -389,8 +425,10 @@
   }
 
   function syncHud() {
+    const waveStats = waveSystem.getStats();
     elNodesCount.textContent = String(state.nodes.length);
     elBarriersCount.textContent = String(state.chamber.barriers.length);
+    elWavesCount.textContent = String(waveStats.totalEntities);
     elLinks.textContent = `${state.connectedCollectors} / ${state.totalCollectors}`;
     elResonance.textContent = `${Math.round(state.resonanceRatio * 100)}%`;
     elShards.textContent = String(state.shards);
@@ -452,12 +490,27 @@
       return;
     }
 
+    if (state.hoverChannelId) {
+      const ch = waveSystem.channelStates.find((c) => c.id === state.hoverChannelId);
+      if (ch) {
+        elInspectorCard.classList.add('active');
+        elInspectorDot.style.background = ch.color;
+        elInspectorDot.style.color = ch.color;
+        elInspectorTitle.textContent = `Wave Channel ${ch.id}`;
+        elInspectorHint.textContent = ch.energized
+          ? 'Carrying active resonant wave packets and high-speed light particles.'
+          : 'Dormant channel carrying ambient trickle waves. Route a beam to energize it.';
+        elInspectorMeta.textContent = `${ch.energized ? 'SURGING' : 'AMBIENT'} · ${Math.round(ch.length)}px · FREQ ${ch.frequency}`;
+        return;
+      }
+    }
+
     elInspectorCard.classList.remove('active');
     elInspectorDot.style.background = COLOR_MAP.cyan;
     elInspectorDot.style.color = COLOR_MAP.cyan;
     elInspectorTitle.textContent = 'Play Area Ready';
-    elInspectorHint.textContent = 'Hover or select any crystal node, barrier, or rune socket inside the arena.';
-    elInspectorMeta.textContent = `${state.chamber.channels.length} CHANNELS · ${state.interferences.length} CROSSINGS`;
+    elInspectorHint.textContent = 'Hover or select any crystal node, barrier, wave channel, or rune socket.';
+    elInspectorMeta.textContent = `${waveStats.activeChannels}/${waveStats.totalChannels} SURGING · ${state.interferences.length} CROSSINGS`;
   }
 
   function rotateNode(node, deltaDeg) {
@@ -546,6 +599,12 @@
     state.hoverId = hit && hit.type === 'node' ? hit.node.id : null;
     state.hoverSocketIdx = hit && hit.type === 'socket' ? hit.index : -1;
     state.hoverBarrierId = hit && hit.type === 'barrier' ? hit.barrier.id : null;
+    if (!hit && state.showChannels) {
+      const ch = waveSystem.hitTestChannel(pt.x, pt.y, 16);
+      state.hoverChannelId = ch ? ch.id : null;
+    } else {
+      state.hoverChannelId = null;
+    }
     updateCursor();
     syncHud();
   });
@@ -554,6 +613,7 @@
     state.hoverId = null;
     state.hoverSocketIdx = -1;
     state.hoverBarrierId = null;
+    state.hoverChannelId = null;
     updateCursor();
     syncHud();
   });
@@ -623,6 +683,11 @@
     if (k === 'g') return toggleGrid();
     if (k === 'c') return toggleChannels();
     if (k === 'l') return toggleLegend();
+    if (k === 'v') return cycleWaveSpeed();
+    if (evt.code === 'Space') {
+      evt.preventDefault();
+      return emitWaveSurge();
+    }
     if (k === 'r') return loadChamber(state.chamberIndex);
     if (k === 'm') {
       const on = audio.toggle();
@@ -654,6 +719,8 @@
   elBtnGrid.addEventListener('click', toggleGrid);
   elBtnChannels.addEventListener('click', toggleChannels);
   elBtnLegend.addEventListener('click', toggleLegend);
+  elBtnPulse.addEventListener('click', emitWaveSurge);
+  elBtnSpeed.addEventListener('click', cycleWaveSpeed);
   document.getElementById('btn-reset').addEventListener('click', () => loadChamber(state.chamberIndex));
   elBtnAudio.addEventListener('click', () => {
     const on = audio.toggle();
@@ -671,6 +738,7 @@
   // Main render loop
   let lastTime = performance.now();
   let elapsed = 0;
+  let hudTick = 0;
 
   function frame(now) {
     const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
@@ -686,8 +754,18 @@
       }
     }
 
+    waveSystem.update(dt, state.nodes, (x, y, color, count) => {
+      renderer.spawnSparks(x, y, color, count);
+    });
     renderer.updateParticles(dt);
     renderer.render(state, elapsed);
+
+    hudTick += dt;
+    if (hudTick >= 0.25) {
+      hudTick = 0;
+      elWavesCount.textContent = String(waveSystem.getStats().totalEntities);
+    }
+
     requestAnimationFrame(frame);
   }
 

@@ -750,24 +750,28 @@
         ctx.strokeStyle = U.rgba(seg.color, 0.54);
         ctx.stroke();
 
-        // Standing-wave interferometer ripple
-        ctx.beginPath();
+        // Dual counter-phased standing-wave glowing lines
         const steps = Math.max(12, Math.floor(len / 9));
-        for (let i = 0; i <= steps; i++) {
-          const u = i / steps;
-          const env = Math.sin(u * Math.PI);
-          const wave =
-            Math.sin(u * len * 0.095 - time * 8.5 + seg.phase) *
-            (seg.power > 1.2 ? 5.2 : 3.0) *
-            Math.min(1, env * 2.2);
-          const px = seg.x1 + dx * u + nx * wave;
-          const py = seg.y1 + dy * u + ny * wave;
-          if (i === 0) ctx.moveTo(px, py);
-          else ctx.lineTo(px, py);
+        for (let r = 0; r < 2; r++) {
+          ctx.beginPath();
+          const dir = r === 0 ? 1 : -1;
+          for (let i = 0; i <= steps; i++) {
+            const u = i / steps;
+            const env = Math.sin(u * Math.PI);
+            const wave =
+              Math.sin(u * len * 0.095 - time * 8.8 + seg.phase + r * 1.4) *
+              (seg.power > 1.2 ? 5.4 : 3.2) *
+              dir *
+              Math.min(1, env * 2.2);
+            const px = seg.x1 + dx * u + nx * wave;
+            const py = seg.y1 + dy * u + ny * wave;
+            if (i === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.lineWidth = r === 0 ? (seg.power > 1.2 ? 2.5 : 1.75) : 1.1;
+          ctx.strokeStyle = r === 0 ? U.rgba(seg.color, 0.78) : U.rgba('#e8ffff', 0.45);
+          ctx.stroke();
         }
-        ctx.lineWidth = seg.power > 1.2 ? 2.5 : 1.7;
-        ctx.strokeStyle = U.rgba(seg.color, 0.72);
-        ctx.stroke();
 
         ctx.beginPath();
         ctx.moveTo(seg.x1, seg.y1);
@@ -776,19 +780,35 @@
         ctx.strokeStyle = U.rgba('#f4ffff', 0.94);
         ctx.stroke();
 
-        // Traveling pulse packets
-        const pCount = Math.max(1, Math.floor(len / 175));
+        // Velocity-aligned moving light-particle trains along the beam
+        const pCount = Math.max(2, Math.floor(len / 95));
+        const ux = dx / len;
+        const uy = dy / len;
         for (let p = 0; p < pCount; p++) {
-          const u = (time * 0.85 + p / pCount + seg.phase * 0.1) % 1;
+          const u = (time * (0.72 + (seg.power > 1.2 ? 0.25 : 0)) + p / pCount + seg.phase * 0.1) % 1;
+          const fade = Math.min(1, u * 10) * Math.min(1, (1 - u) * 10);
           const px = seg.x1 + dx * u;
           const py = seg.y1 + dy * u;
-          const pg = ctx.createRadialGradient(px, py, 0, px, py, 12 * ampScale);
-          pg.addColorStop(0, 'rgba(255, 255, 255, 0.92)');
-          pg.addColorStop(0.4, U.rgba(seg.color, 0.65));
+          const tailLen = (20 + (seg.power > 1.2 ? 10 : 0)) * fade;
+          const tx = px - ux * tailLen;
+          const ty = py - uy * tailLen;
+          const tg = ctx.createLinearGradient(tx, ty, px, py);
+          tg.addColorStop(0, U.rgba(seg.color, 0));
+          tg.addColorStop(1, U.rgba(seg.color, 0.85 * fade));
+          ctx.beginPath();
+          ctx.moveTo(tx, ty);
+          ctx.lineTo(px, py);
+          ctx.strokeStyle = tg;
+          ctx.lineWidth = 2.8 * ampScale;
+          ctx.stroke();
+
+          const pg = ctx.createRadialGradient(px, py, 0, px, py, 10.5 * ampScale);
+          pg.addColorStop(0, `rgba(255, 255, 255, ${0.95 * fade})`);
+          pg.addColorStop(0.4, U.rgba(seg.color, 0.68 * fade));
           pg.addColorStop(1, U.rgba(seg.color, 0));
           ctx.fillStyle = pg;
           ctx.beginPath();
-          ctx.arc(px, py, 12 * ampScale, 0, Math.PI * 2);
+          ctx.arc(px, py, 10.5 * ampScale, 0, Math.PI * 2);
           ctx.fill();
         }
 
@@ -1066,11 +1086,13 @@
         selectedId,
         hoverId,
         hoverBarrierId,
+        hoverChannelId,
         hoverSocketIdx,
         mode,
         showChannels,
         showGrid,
         resonanceRatio,
+        waveSystem,
       } = state;
 
       if (this.cachedChamberId !== chamber.id) {
@@ -1095,8 +1117,12 @@
         this.drawTacticalGrid(ctx);
       }
 
-      // 3. Wave channels (flowing sinusoidal energy + labels)
-      this.drawChannels(ctx, chamber, time, resonanceRatio, showChannels);
+      // 3. Narrow-channel energy waves & moving light particle streams
+      if (waveSystem) {
+        waveSystem.render(ctx, time, showChannels, hoverChannelId);
+      } else {
+        this.drawChannels(ctx, chamber, time, resonanceRatio, showChannels);
+      }
 
       // 4. Outer ambient cave quartz clusters
       for (const cluster of chamber.ambientClusters) {

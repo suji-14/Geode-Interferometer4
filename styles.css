@@ -465,6 +465,18 @@ kbd {
   line-height: 1;
 }
 
+.pulse-btn {
+  color: #e6ffff;
+  border-color: rgba(56, 246, 255, 0.45);
+  background: linear-gradient(135deg, rgba(20, 88, 128, 0.78), rgba(56, 48, 138, 0.78));
+  box-shadow: 0 0 12px rgba(56, 246, 255, 0.16);
+}
+
+.pulse-btn:hover {
+  border-color: rgba(110, 250, 255, 0.85);
+  box-shadow: 0 0 18px rgba(56, 246, 255, 0.34);
+}
+
 .chamber-btn {
   min-width: 32px;
   justify-content: center;

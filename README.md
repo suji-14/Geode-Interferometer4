@@ -1,6 +1,16 @@
-# Geode Interferometer — Phase II: Single-Screen Game Layout
+# Geode Interferometer — Phase III: Energy Wave System
 
 A 2D strategy/puzzle game environment built with **HTML5 Canvas**, **CSS3**, and vanilla **JavaScript** (zero build tools or external dependencies).
+
+## Phase III Highlights (Wave System)
+- **Dedicated WaveSystem Engine** (`js/waves.js`): Simulates harmonic wave packets and moving light particles tightly bounded inside each narrow carved wave channel (`W1`–`W12`).
+- **Dual Glowing Sine Ribbons**: Each narrow channel renders oscillating counter-phased glowing wave lines with soft confinement glow hugging the trench walls.
+- **Velocity-Aligned Moving Light Particles**: Streaming photon particles with tangent-aligned comet motion trails oscillate along every channel and beam segment, fading cleanly into/out of crystal nodes and spawning arrival sparks.
+- **Live Channel Synchronization**: Channels linked to active interferometer beams shift automatically from slow `AMBIENT` trickle flow to bright `SURGING` harmonic resonance.
+- **Interactive Wave Controls**:
+  - **Emit Wave (`Space`)**: Launches a synchronized high-energy wave burst across all channels.
+  - **Speed Toggle (`V`)**: Cycles wave travel speed (`1×`, `1.6×`, `0.5×`).
+  - **Hover Channel Readout**: Hovering any narrow channel displays its ID, state, length, and frequency in the Target Readout card.
 
 ## Phase II Highlights (Single-Screen Layout)
 - **Locked Single-Screen Layout**: Zero-scroll `100vw × 100vh` CSS Grid with a compact top telemetry bar, collapsible left **Arena Legend & Target Readout** panel, clearly framed central playing area (`PLAY AREA · 1064 × 576`), and bottom action dock.
@@ -29,6 +39,8 @@ A 2D strategy/puzzle game environment built with **HTML5 Canvas**, **CSS3**, and
 - **G**: Toggle tactical alignment grid
 - **C**: Toggle wave channel highlights
 - **L**: Toggle side legend panel
+- **Space**: Emit synchronized energy wave surge
+- **V**: Cycle wave speed (`1×` / `1.6×` / `0.5×`)
 - **R**: Reset current chamber
 - **M**: Toggle harmonic sound
 

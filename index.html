@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Geode Interferometer — Phase II: Game Layout</title>
+  <title>Geode Interferometer — Phase III: Wave System</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -14,7 +14,7 @@
         <span class="brand-gem" aria-hidden="true"></span>
         <div>
           <h1 class="brand-title">Geode Interferometer</h1>
-          <p class="brand-subtitle">Phase II · <span id="chamber-name">Resonance Entry</span></p>
+          <p class="brand-subtitle">Phase III · <span id="chamber-name">Resonance Entry</span></p>
         </div>
       </div>
 
@@ -32,6 +32,10 @@
         <div class="metric-chip">
           <span class="metric-label">Barriers</span>
           <span class="metric-value metric-amber" id="metric-barriers">0</span>
+        </div>
+        <div class="metric-chip">
+          <span class="metric-label">Waves</span>
+          <span class="metric-value metric-cyan" id="metric-waves">0</span>
         </div>
         <div class="metric-chip">
           <span class="metric-label">Links</span>
@@ -81,7 +85,7 @@
         <div class="panel-section key-hints">
           <span><kbd>Click</kbd> Rotate +45°</span>
           <span><kbd>R-Click</kbd> Rotate −45°</span>
-          <span><kbd>Q</kbd>/<kbd>E</kbd> Fine Tune</span>
+          <span><kbd>Space</kbd> Emit Wave</span>
           <span><kbd>G</kbd> Toggle Grid</span>
           <span><kbd>R</kbd> Reset</span>
         </div>
@@ -143,6 +147,17 @@
       <span class="dock-divider" aria-hidden="true"></span>
 
       <div class="tool-group">
+        <button class="hud-btn pulse-btn" id="btn-pulse" title="Launch a synchronized energy wave surge through all channels (Space)">
+          <span class="btn-glyph">≈</span> Emit Wave
+        </button>
+        <button class="hud-btn" id="btn-speed" title="Cycle wave travel speed (V)">
+          Speed: 1×
+        </button>
+      </div>
+
+      <span class="dock-divider" aria-hidden="true"></span>
+
+      <div class="tool-group">
         <button class="hud-btn" id="btn-reset" title="Reset current chamber (R)">
           Reset
         </button>
@@ -156,6 +171,7 @@
   <script src="js/utils.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/levels.js"></script>
+  <script src="js/waves.js"></script>
   <script src="js/renderer.js"></script>
   <script src="js/game.js"></script>
 </body>

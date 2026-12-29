@@ -123,6 +123,11 @@
         setTimeout(() => this.playChime(n, 0.18, 1.35), i * 110);
       });
     }
+
+    playWavePulse() {
+      this.playChime(392.0, 0.14, 0.42);
+      setTimeout(() => this.playChime(587.33, 0.12, 0.55), 50);
+    }
   }
 
   global.CrystalAudio = CrystalAudio;
