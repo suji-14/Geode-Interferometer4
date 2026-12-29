@@ -1,0 +1,610 @@
+/**
+ * Geode Interferometer — Phase I controller & real-time optical beam tracer.
+ */
+(function () {
+  'use strict';
+
+  const U = window.GeodeUtils;
+  const { CHAMBERS, WORLD_W, WORLD_H, COLOR_MAP } = window.GeodeLevels;
+
+  const canvas = document.getElementById('cave-canvas');
+  const renderer = new CaveRenderer(canvas);
+  const audio = new CrystalAudio();
+
+  // HUD elements
+  const elChamberName = document.getElementById('chamber-name');
+  const elLinks = document.getElementById('metric-links');
+  const elResonance = document.getElementById('metric-resonance');
+  const elShards = document.getElementById('metric-shards');
+  const elInspector = document.getElementById('inspector-badge');
+  const elInspectorDot = document.getElementById('inspector-dot');
+  const elInspectorTitle = document.getElementById('inspector-title');
+  const elInspectorHint = document.getElementById('inspector-hint');
+  const elHarmonyBanner = document.getElementById('harmony-banner');
+  const elHarmonyTitle = document.getElementById('harmony-title');
+  const elBtnChannels = document.getElementById('btn-channels');
+  const elBtnAudio = document.getElementById('btn-audio');
+  const elBtnNext = document.getElementById('btn-next-chamber');
+  const elBtnDismiss = document.getElementById('btn-dismiss-banner');
+
+  const NODE_HIT_RADIUS = 34;
+  const NODE_BEAM_RADIUS = 24;
+  const MAX_RAYS = 48;
+  const MAX_BOUNCES = 12;
+
+  const state = {
+    chamberIndex: 0,
+    chamber: CHAMBERS[0],
+    nodes: [],
+    sockets: [],
+    shards: 0,
+    mode: 'rotate',
+    showChannels: false,
+    selectedId: null,
+    hoverId: null,
+    hoverSocketIdx: -1,
+    beamSegments: [],
+    interferences: [],
+    connectedCollectors: 0,
+    totalCollectors: 0,
+    resonanceRatio: 0,
+    harmonized: false,
+    bannerDismissed: false,
+    nextPlacedUid: 1,
+  };
+
+  function cloneNodes(chamber) {
+    return chamber.nodes.map((n) => ({
+      ...n,
+      visualAngle: n.angle,
+      energized: n.type === 'emitter',
+      hitPower: 0,
+      placed: false,
+    }));
+  }
+
+  function loadChamber(index) {
+    state.chamberIndex = ((index % CHAMBERS.length) + CHAMBERS.length) % CHAMBERS.length;
+    state.chamber = CHAMBERS[state.chamberIndex];
+    state.nodes = cloneNodes(state.chamber);
+    state.sockets = state.chamber.sockets.map((s) => ({ ...s, occupiedBy: null }));
+    state.shards = state.chamber.shards;
+    state.selectedId = null;
+    state.hoverId = null;
+    state.hoverSocketIdx = -1;
+    state.harmonized = false;
+    state.bannerDismissed = false;
+    state.nextPlacedUid = 1;
+
+    elChamberName.textContent = state.chamber.name;
+    document.querySelectorAll('.chamber-btn').forEach((btn) => {
+      btn.classList.toggle('active', Number(btn.dataset.chamber) === state.chamberIndex);
+    });
+    elHarmonyBanner.classList.add('hidden');
+    recomputeBeams(true);
+    syncHud();
+  }
+
+  function setMode(mode) {
+    state.mode = mode;
+    document.querySelectorAll('[data-mode]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.mode === mode);
+    });
+    updateCursor();
+  }
+
+  function updateCursor() {
+    if (state.mode === 'place' && state.hoverSocketIdx >= 0 && state.shards > 0) {
+      canvas.style.cursor = 'copy';
+    } else if (state.hoverId) {
+      const n = state.nodes.find((x) => x.id === state.hoverId);
+      if (state.mode === 'remove' && n && !n.fixed) {
+        canvas.style.cursor = 'not-allowed';
+      } else if (n && n.type !== 'collector') {
+        canvas.style.cursor = 'pointer';
+      } else {
+        canvas.style.cursor = 'default';
+      }
+    } else {
+      canvas.style.cursor = 'default';
+    }
+  }
+
+  /**
+   * Trace a single ray against cave contour walls, pillars, and crystal nodes.
+   */
+  function castRay(ox, oy, dx, dy, ignoreId) {
+    let bestT = 1800;
+    let hitType = 'wall';
+    let hitNode = null;
+
+    // 1. Cave contour walls
+    const contour = state.chamber.contour;
+    for (let i = 0; i < contour.length; i++) {
+      const a = contour[i];
+      const b = contour[(i + 1) % contour.length];
+      const t = U.raySegmentIntersect(ox, oy, dx, dy, a.x, a.y, b.x, b.y, 4);
+      if (t !== null && t < bestT) {
+        bestT = t;
+        hitType = 'wall';
+        hitNode = null;
+      }
+    }
+
+    // 2. Interior basalt pillars
+    for (const p of state.chamber.pillars) {
+      const t = U.rayCircleIntersect(ox, oy, dx, dy, p.x, p.y, p.r, 4);
+      if (t !== null && t < bestT) {
+        bestT = t;
+        hitType = 'wall';
+        hitNode = null;
+      }
+    }
+
+    // 3. Crystal nodes
+    for (const node of state.nodes) {
+      if (node.id === ignoreId) continue;
+      const t = U.rayCircleIntersect(ox, oy, dx, dy, node.x, node.y, NODE_BEAM_RADIUS, 6);
+      if (t !== null && t < bestT) {
+        bestT = t;
+        hitType = 'node';
+        hitNode = node;
+      }
+    }
+
+    return {
+      x: ox + dx * bestT,
+      y: oy + dy * bestT,
+      t: bestT,
+      hitType,
+      hitNode,
+    };
+  }
+
+  function recomputeBeams(silent = false) {
+    const prevConnected = new Set(
+      state.nodes.filter((n) => n.type === 'collector' && n.energized).map((n) => n.id)
+    );
+
+    for (const n of state.nodes) {
+      n.energized = n.type === 'emitter';
+      n.hitPower = n.type === 'emitter' ? 1 : 0;
+    }
+
+    const queue = [];
+    for (const n of state.nodes) {
+      if (n.type === 'emitter') {
+        queue.push({
+          ox: n.x,
+          oy: n.y,
+          angle: n.angle,
+          color: n.color,
+          power: 1,
+          ignoreId: n.id,
+          depth: 0,
+          phase: n.x * 0.013,
+        });
+      }
+    }
+
+    const segments = [];
+    const seenNodeAngle = new Set();
+    let raysProcessed = 0;
+
+    while (queue.length > 0 && raysProcessed < MAX_RAYS) {
+      const ray = queue.shift();
+      raysProcessed++;
+
+      const rad = U.degToRad(ray.angle);
+      const dx = Math.cos(rad);
+      const dy = Math.sin(rad);
+      const hit = castRay(ray.ox, ray.oy, dx, dy, ray.ignoreId);
+
+      segments.push({
+        x1: ray.ox,
+        y1: ray.oy,
+        x2: hit.x,
+        y2: hit.y,
+        color: ray.color,
+        power: ray.power,
+        phase: ray.phase,
+        hitWall: hit.hitType === 'wall',
+      });
+
+      if (hit.hitType === 'node' && hit.hitNode) {
+        const target = hit.hitNode;
+        target.energized = true;
+        target.hitPower += ray.power;
+
+        if (target.type === 'collector' || ray.depth >= MAX_BOUNCES) {
+          continue;
+        }
+
+        const key = `${target.id}|${Math.round(target.angle)}|${ray.color}|${Math.round(ray.power * 10)}`;
+        if (seenNodeAngle.has(key)) continue;
+        seenNodeAngle.add(key);
+
+        if (target.type === 'deflector') {
+          queue.push({
+            ox: target.x,
+            oy: target.y,
+            angle: target.angle,
+            color: U.mixHexToHex(ray.color, target.color, 0.25),
+            power: ray.power,
+            ignoreId: target.id,
+            depth: ray.depth + 1,
+            phase: ray.phase + 1.2,
+          });
+        } else if (target.type === 'amplifier') {
+          queue.push({
+            ox: target.x,
+            oy: target.y,
+            angle: target.angle,
+            color: U.mixHexToHex(ray.color, target.color, 0.55),
+            power: Math.min(2, ray.power * 1.45),
+            ignoreId: target.id,
+            depth: ray.depth + 1,
+            phase: ray.phase + 0.8,
+          });
+        } else if (target.type === 'splitter') {
+          const outColor = U.mixHexToHex(ray.color, target.color, 0.35);
+          queue.push({
+            ox: target.x,
+            oy: target.y,
+            angle: target.angle - 45,
+            color: outColor,
+            power: Math.max(0.85, ray.power * 0.92),
+            ignoreId: target.id,
+            depth: ray.depth + 1,
+            phase: ray.phase + 0.5,
+          });
+          queue.push({
+            ox: target.x,
+            oy: target.y,
+            angle: target.angle + 45,
+            color: outColor,
+            power: Math.max(0.85, ray.power * 0.92),
+            ignoreId: target.id,
+            depth: ray.depth + 1,
+            phase: ray.phase + 2.1,
+          });
+        }
+      }
+    }
+
+    // Detect clean beam-beam crossings for luminous interference rings
+    const interferences = [];
+    for (let i = 0; i < segments.length; i++) {
+      for (let j = i + 1; j < segments.length; j++) {
+        const a = segments[i];
+        const b = segments[j];
+        const hit = U.segmentSegmentIntersect(a.x1, a.y1, a.x2, a.y2, b.x1, b.y1, b.x2, b.y2);
+        if (!hit) continue;
+        // Skip crossings that occur right on top of a crystal node
+        const nearNode = state.nodes.some((n) => U.dist(n.x, n.y, hit.x, hit.y) < 26);
+        if (nearNode) continue;
+        interferences.push({
+          x: hit.x,
+          y: hit.y,
+          color: U.mixHexToHex(a.color, b.color, 0.5),
+          colorB: b.color,
+          strength: Math.min(2, (a.power + b.power) * 0.5),
+        });
+      }
+    }
+
+    state.beamSegments = segments;
+    state.interferences = interferences;
+
+    // Telemetry & win detection
+    const collectors = state.nodes.filter((n) => n.type === 'collector');
+    const energizedCollectors = collectors.filter((n) => n.energized);
+    state.totalCollectors = collectors.length;
+    state.connectedCollectors = energizedCollectors.length;
+
+    const poweredRatio = state.totalCollectors > 0 ? state.connectedCollectors / state.totalCollectors : 0;
+    const interferenceBonus = Math.min(0.18, interferences.length * 0.06);
+    state.resonanceRatio = Math.min(1, poweredRatio * 0.85 + interferenceBonus + (energizedCollectors.length > 0 ? 0.1 : 0));
+
+    if (!silent) {
+      let newlyLocked = false;
+      for (const c of energizedCollectors) {
+        if (!prevConnected.has(c.id)) {
+          newlyLocked = true;
+          renderer.spawnSparks(c.x, c.y, c.color, 18);
+          audio.playCollectorLock();
+        }
+      }
+      if (state.totalCollectors > 0 && state.connectedCollectors === state.totalCollectors) {
+        if (!state.harmonized) {
+          state.harmonized = true;
+          state.bannerDismissed = false;
+          audio.playChamberHarmonized();
+          elHarmonyTitle.textContent = `${state.chamber.name} Harmonized`;
+          elHarmonyBanner.classList.remove('hidden');
+          elBtnNext.textContent = state.chamberIndex < CHAMBERS.length - 1 ? 'Next Chamber →' : 'Replay Chamber I';
+        } else if (newlyLocked && !state.bannerDismissed) {
+          elHarmonyBanner.classList.remove('hidden');
+        }
+      } else {
+        state.harmonized = false;
+        elHarmonyBanner.classList.add('hidden');
+      }
+    } else if (state.totalCollectors > 0 && state.connectedCollectors === state.totalCollectors) {
+      state.harmonized = true;
+      elHarmonyBanner.classList.remove('hidden');
+    }
+
+    syncHud();
+  }
+
+  function syncHud() {
+    elLinks.textContent = `${state.connectedCollectors} / ${state.totalCollectors}`;
+    elResonance.textContent = `${Math.round(state.resonanceRatio * 100)}%`;
+    elShards.textContent = String(state.shards);
+
+    if (state.hoverId) {
+      const node = state.nodes.find((n) => n.id === state.hoverId);
+      if (node) {
+        elInspector.classList.remove('hidden');
+        elInspectorDot.style.background = node.color;
+        elInspectorDot.style.color = node.color;
+        elInspectorTitle.textContent = node.label;
+        if (node.type === 'collector') {
+          elInspectorHint.textContent = node.energized ? 'Resonating' : 'Awaiting beam';
+        } else if (state.mode === 'remove' && !node.fixed) {
+          elInspectorHint.textContent = 'Click to reclaim +1 shard';
+        } else {
+          elInspectorHint.textContent = `${Math.round(U.normAngle(U.degToRad(node.angle)) * (180 / Math.PI))}° · Click to rotate`;
+        }
+        return;
+      }
+    } else if (state.hoverSocketIdx >= 0 && state.mode === 'place') {
+      elInspector.classList.remove('hidden');
+      elInspectorDot.style.background = COLOR_MAP.cyan;
+      elInspectorDot.style.color = COLOR_MAP.cyan;
+      elInspectorTitle.textContent = 'Empty Rune Socket';
+      elInspectorHint.textContent = state.shards > 0 ? 'Click to place prism (-1 shard)' : 'No shards left';
+      return;
+    }
+
+    elInspector.classList.add('hidden');
+  }
+
+  function rotateNode(node, deltaDeg) {
+    if (!node || node.type === 'collector') return;
+    node.angle = (node.angle + deltaDeg + 360) % 360;
+    audio.playRotate(node.angle);
+    renderer.spawnSparks(node.x, node.y, node.color, 6);
+    recomputeBeams(false);
+  }
+
+  function placePrismAtSocket(socketIdx) {
+    const socket = state.sockets[socketIdx];
+    if (!socket || socket.occupiedBy || state.shards <= 0) return;
+
+    const id = `p${state.nextPlacedUid++}`;
+    const prism = {
+      id,
+      type: 'deflector',
+      x: socket.x,
+      y: socket.y,
+      angle: 0,
+      visualAngle: 0,
+      color: COLOR_MAP.cyan,
+      fixed: false,
+      placed: true,
+      energized: false,
+      hitPower: 0,
+      label: 'Placed Quartz Prism',
+    };
+    socket.occupiedBy = id;
+    state.nodes.push(prism);
+    state.shards -= 1;
+    state.selectedId = id;
+    audio.playPlace();
+    renderer.spawnSparks(prism.x, prism.y, COLOR_MAP.cyan, 16);
+    recomputeBeams(false);
+    updateCursor();
+  }
+
+  function removeNode(node) {
+    if (!node || node.fixed) return;
+    state.nodes = state.nodes.filter((n) => n.id !== node.id);
+    for (const s of state.sockets) {
+      if (s.occupiedBy === node.id) s.occupiedBy = null;
+    }
+    state.shards += 1;
+    if (state.selectedId === node.id) state.selectedId = null;
+    if (state.hoverId === node.id) state.hoverId = null;
+    audio.playRemove();
+    renderer.spawnSparks(node.x, node.y, COLOR_MAP.violet, 12);
+    recomputeBeams(false);
+    updateCursor();
+  }
+
+  function hitTest(wx, wy) {
+    for (let i = state.nodes.length - 1; i >= 0; i--) {
+      const n = state.nodes[i];
+      if (U.dist(wx, wy, n.x, n.y) <= NODE_HIT_RADIUS) {
+        return { type: 'node', node: n };
+      }
+    }
+    for (let i = 0; i < state.sockets.length; i++) {
+      const s = state.sockets[i];
+      if (!s.occupiedBy && U.dist(wx, wy, s.x, s.y) <= 28) {
+        return { type: 'socket', index: i };
+      }
+    }
+    return null;
+  }
+
+  function getPointerWorld(evt) {
+    const rect = canvas.getBoundingClientRect();
+    return renderer.screenToWorld(evt.clientX - rect.left, evt.clientY - rect.top);
+  }
+
+  // Pointer events
+  canvas.addEventListener('pointermove', (evt) => {
+    const pt = getPointerWorld(evt);
+    const hit = hitTest(pt.x, pt.y);
+    state.hoverId = hit && hit.type === 'node' ? hit.node.id : null;
+    state.hoverSocketIdx = hit && hit.type === 'socket' ? hit.index : -1;
+    updateCursor();
+    syncHud();
+  });
+
+  canvas.addEventListener('pointerleave', () => {
+    state.hoverId = null;
+    state.hoverSocketIdx = -1;
+    updateCursor();
+    syncHud();
+  });
+
+  canvas.addEventListener('pointerdown', (evt) => {
+    const pt = getPointerWorld(evt);
+    const hit = hitTest(pt.x, pt.y);
+
+    if (evt.button === 2) {
+      if (hit && hit.type === 'node') {
+        state.selectedId = hit.node.id;
+        rotateNode(hit.node, -45);
+      }
+      return;
+    }
+
+    if (state.mode === 'place') {
+      if (hit && hit.type === 'socket') {
+        placePrismAtSocket(hit.index);
+        return;
+      }
+      if (hit && hit.type === 'node') {
+        state.selectedId = hit.node.id;
+        rotateNode(hit.node, evt.shiftKey ? -45 : 45);
+      }
+      return;
+    }
+
+    if (state.mode === 'remove') {
+      if (hit && hit.type === 'node' && !hit.node.fixed) {
+        removeNode(hit.node);
+      }
+      return;
+    }
+
+    // Default rotate mode
+    if (hit && hit.type === 'node') {
+      state.selectedId = hit.node.id;
+      rotateNode(hit.node, evt.shiftKey ? -45 : 45);
+    } else {
+      state.selectedId = null;
+    }
+  });
+
+  canvas.addEventListener('contextmenu', (evt) => evt.preventDefault());
+
+  canvas.addEventListener(
+    'wheel',
+    (evt) => {
+      evt.preventDefault();
+      const targetId = state.hoverId || state.selectedId;
+      if (!targetId) return;
+      const node = state.nodes.find((n) => n.id === targetId);
+      if (node && node.type !== 'collector') {
+        rotateNode(node, evt.deltaY > 0 ? 45 : -45);
+      }
+    },
+    { passive: false }
+  );
+
+  // Keyboard controls
+  window.addEventListener('keydown', (evt) => {
+    const k = evt.key.toLowerCase();
+    if (k === '1') return setMode('rotate');
+    if (k === '2') return setMode('place');
+    if (k === '3') return setMode('remove');
+    if (k === 'r') return loadChamber(state.chamberIndex);
+    if (k === 'm') {
+      const on = audio.toggle();
+      elBtnAudio.textContent = on ? 'Sound: On' : 'Sound: Off';
+      elBtnAudio.classList.toggle('active', on);
+      return;
+    }
+    const targetId = state.selectedId || state.hoverId;
+    if (targetId && (k === 'q' || k === 'arrowleft')) {
+      rotateNode(
+        state.nodes.find((n) => n.id === targetId),
+        -45
+      );
+    } else if (targetId && (k === 'e' || k === 'arrowright')) {
+      rotateNode(
+        state.nodes.find((n) => n.id === targetId),
+        45
+      );
+    }
+  });
+
+  // Toolbar bindings
+  document.querySelectorAll('[data-mode]').forEach((btn) => {
+    btn.addEventListener('click', () => setMode(btn.dataset.mode));
+  });
+
+  document.querySelectorAll('.chamber-btn').forEach((btn) => {
+    btn.addEventListener('click', () => loadChamber(Number(btn.dataset.chamber)));
+  });
+
+  elBtnChannels.addEventListener('click', () => {
+    state.showChannels = !state.showChannels;
+    elBtnChannels.classList.toggle('active', state.showChannels);
+  });
+
+  document.getElementById('btn-reset').addEventListener('click', () => {
+    loadChamber(state.chamberIndex);
+  });
+
+  elBtnAudio.addEventListener('click', () => {
+    const on = audio.toggle();
+    elBtnAudio.textContent = on ? 'Sound: On' : 'Sound: Off';
+    elBtnAudio.classList.toggle('active', on);
+  });
+
+  elBtnNext.addEventListener('click', () => {
+    loadChamber((state.chamberIndex + 1) % CHAMBERS.length);
+  });
+
+  elBtnDismiss.addEventListener('click', () => {
+    state.bannerDismissed = true;
+    elHarmonyBanner.classList.add('hidden');
+  });
+
+  window.addEventListener('resize', () => renderer.resize());
+
+  // Main animation loop
+  let lastTime = performance.now();
+  let elapsed = 0;
+
+  function frame(now) {
+    const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+    lastTime = now;
+    elapsed += dt;
+
+    // Smooth rotational easing for crystal visuals
+    for (const n of state.nodes) {
+      const diff = U.angleDiff(U.degToRad(n.visualAngle), U.degToRad(n.angle)) * (180 / Math.PI);
+      if (Math.abs(diff) > 0.1) {
+        n.visualAngle += diff * Math.min(1, dt * 16);
+      } else {
+        n.visualAngle = n.angle;
+      }
+    }
+
+    renderer.updateParticles(dt);
+    renderer.render(state, elapsed);
+    requestAnimationFrame(frame);
+  }
+
+  // Boot
+  renderer.resize();
+  loadChamber(0);
+  requestAnimationFrame(frame);
+})();

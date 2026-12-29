@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Geode Interferometer — Phase I: Crystal Cavern</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="cave-canvas" aria-label="Geode Interferometer crystal cave canvas"></canvas>
+
+    <!-- Subtle top-left title plate -->
+    <header class="hud-plate hud-top-left">
+      <div class="brand-row">
+        <span class="brand-gem" aria-hidden="true"></span>
+        <div>
+          <h1 class="brand-title">Geode Interferometer</h1>
+          <p class="brand-subtitle">Phase I · <span id="chamber-name">Resonance Entry</span></p>
+        </div>
+      </div>
+    </header>
+
+    <!-- Top-right harmonic telemetry -->
+    <section class="hud-top-right" aria-label="Cavern energy metrics">
+      <div class="metric-pill">
+        <span class="metric-label">Links</span>
+        <span class="metric-value" id="metric-links">0 / 0</span>
+      </div>
+      <div class="metric-pill">
+        <span class="metric-label">Resonance</span>
+        <span class="metric-value metric-cyan" id="metric-resonance">0%</span>
+      </div>
+      <div class="metric-pill">
+        <span class="metric-label">Shards</span>
+        <span class="metric-value metric-violet" id="metric-shards">0</span>
+      </div>
+    </section>
+
+    <!-- Hover tooltip / crystal readout -->
+    <div id="inspector-badge" class="inspector-badge hidden" role="status" aria-live="polite">
+      <span class="inspector-dot" id="inspector-dot"></span>
+      <span id="inspector-title">Crystal</span>
+      <span class="inspector-hint" id="inspector-hint">Click to rotate</span>
+    </div>
+
+    <!-- Bottom-left subtle control hint -->
+    <div class="hud-bottom-left">
+      <span><kbd>Click</kbd> Rotate</span>
+      <span><kbd>Right-Click</kbd> Counter</span>
+      <span><kbd>Q</kbd>/<kbd>E</kbd> Fine Tune</span>
+      <span><kbd>R</kbd> Reset</span>
+    </div>
+
+    <!-- Bottom-center toolbar -->
+    <nav class="hud-bottom-center" aria-label="Strategy tools and chambers">
+      <div class="tool-group" role="group" aria-label="Interaction mode">
+        <button class="hud-btn active" data-mode="rotate" id="btn-mode-rotate" title="Select and rotate crystals (1)">
+          <span class="btn-glyph">⟳</span> Rotate
+        </button>
+        <button class="hud-btn" data-mode="place" id="btn-mode-place" title="Place a resonator prism on an empty socket (2)">
+          <span class="btn-glyph">◇</span> Place Prism
+        </button>
+        <button class="hud-btn" data-mode="remove" id="btn-mode-remove" title="Reclaim a placed prism shard (3)">
+          <span class="btn-glyph">×</span> Reclaim
+        </button>
+      </div>
+
+      <span class="toolbar-divider" aria-hidden="true"></span>
+
+      <div class="tool-group" role="group" aria-label="Cave chambers">
+        <button class="hud-btn chamber-btn active" data-chamber="0" title="Chamber I: Resonance Entry">I</button>
+        <button class="hud-btn chamber-btn" data-chamber="1" title="Chamber II: Twin Fault">II</button>
+        <button class="hud-btn chamber-btn" data-chamber="2" title="Chamber III: Heart of the Geode">III</button>
+      </div>
+
+      <span class="toolbar-divider" aria-hidden="true"></span>
+
+      <div class="tool-group">
+        <button class="hud-btn icon-btn" id="btn-channels" title="Toggle ley-line energy channel highlights">
+          Channels
+        </button>
+        <button class="hud-btn icon-btn" id="btn-reset" title="Reset current chamber (R)">
+          Reset
+        </button>
+        <button class="hud-btn icon-btn" id="btn-audio" title="Toggle harmonic audio (M)">
+          Sound: Off
+        </button>
+      </div>
+    </nav>
+
+    <!-- Non-blocking chamber harmonized banner -->
+    <div id="harmony-banner" class="harmony-banner hidden" role="status" aria-live="polite">
+      <div class="harmony-glow"></div>
+      <div class="harmony-content">
+        <span class="harmony-kicker">Interferometer Locked</span>
+        <strong id="harmony-title">Chamber Harmonized</strong>
+        <div class="harmony-actions">
+          <button class="hud-btn primary-btn" id="btn-next-chamber">Next Chamber →</button>
+          <button class="hud-btn" id="btn-dismiss-banner">Stay</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/utils.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/levels.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
