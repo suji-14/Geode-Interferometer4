@@ -21,6 +21,10 @@
         id: s.id || `h${idx + 1}`,
         x: s.x,
         y: s.y,
+        originX: s.x,
+        originY: s.y,
+        patrol: s.patrol || null,
+        patrolTime: s.patrol && s.patrol.phase ? s.patrol.phase : idx * 1.1,
         coreRadius: s.coreRadius || 20,
         auraRadius: s.auraRadius || 82,
         deflectDeg: s.deflectDeg !== undefined ? s.deflectDeg : (idx % 2 === 0 ? 28 : -28),
@@ -40,6 +44,28 @@
         s.stabilized = false;
         s.disturbing = false;
       }
+    }
+
+    /**
+     * Advance any patrolling Resonant Crystal Shards along their patrol track.
+     * Returns true if any shard moved this frame.
+     */
+    update(dt, speedMult = 1.0) {
+      let moved = false;
+      const sDt = dt * (speedMult || 1.0);
+      for (const s of this.shards) {
+        if (!s.patrol || s.stabilized) continue;
+        s.patrolTime += sDt * (s.patrol.speed || 0.85);
+        const offset = Math.sin(s.patrolTime);
+        const nx = s.originX + (s.patrol.dx || 0) * offset;
+        const ny = s.originY + (s.patrol.dy || 0) * offset;
+        if (Math.abs(nx - s.x) > 0.05 || Math.abs(ny - s.y) > 0.05) {
+          s.x = nx;
+          s.y = ny;
+          moved = true;
+        }
+      }
+      return moved;
     }
 
     /**
@@ -146,6 +172,22 @@
         const pulse = 0.78 + 0.22 * Math.sin(time * (s.stabilized ? 2.0 : 5.6) + s.pulsePhase);
         const col = s.stabilized ? '#7ee8ff' : '#ff3ca6';
         const colAlt = s.stabilized ? '#48ffbd' : '#ff2a5f';
+
+        // 0. Patrol track guide for moving crystal hazards
+        if (s.patrol && !s.stabilized) {
+          const x1 = s.originX - (s.patrol.dx || 0);
+          const y1 = s.originY - (s.patrol.dy || 0);
+          const x2 = s.originX + (s.patrol.dx || 0);
+          const y2 = s.originY + (s.patrol.dy || 0);
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.setLineDash([5, 6]);
+          ctx.strokeStyle = 'rgba(255, 68, 204, 0.35)';
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
 
         // 1. Interference Disturbance Zone aura
         ctx.save();

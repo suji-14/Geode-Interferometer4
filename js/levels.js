@@ -151,7 +151,9 @@
         { id: 'b3', x1: 475, y1: 360, x2: 615, y2: 360, thickness: 22, kind: 'stone', label: 'Center Stone Divider' },
       ],
       hazardShards: [
-        { id: 'h1', x: 820, y: 360, coreRadius: 20, auraRadius: 68, deflectDeg: 30, phaseShift: 180, label: 'Labyrinth Resonant Shard' },
+        { id: 'h1', x: 820, y: 360, coreRadius: 20, auraRadius: 72, deflectDeg: 30, phaseShift: 180, patrol: { dx: 0, dy: 95, speed: 0.9, phase: 0 }, label: 'Patrolling Core Shard' },
+        { id: 'h2', x: 640, y: 200, coreRadius: 19, auraRadius: 68, deflectDeg: -32, phaseShift: 180, patrol: { dx: 75, dy: 0, speed: 0.85, phase: 1.5 }, label: 'North Moving Shard' },
+        { id: 'h3', x: 640, y: 520, coreRadius: 19, auraRadius: 68, deflectDeg: 32, phaseShift: 180, patrol: { dx: -75, dy: 0, speed: 0.85, phase: 3.1 }, label: 'South Moving Shard' },
       ],
       // 10 interconnected wave channels for complex multi-path routing
       channels: [

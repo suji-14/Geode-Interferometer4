@@ -1433,7 +1433,8 @@
         audio.playBarrierShift(b.colorState);
       }
     });
-    if (barriersChanged || recoveryNeeded) recomputeBeams(false);
+    const shardsMoved = shardSystem.update(dt, waveSystem.speedMultiplier);
+    if (barriersChanged || recoveryNeeded || shardsMoved) recomputeBeams(false);
 
     waveSystem.update(dt, state.nodes, (x, y, color, count) => {
       renderer.spawnSparks(x, y, color, count);

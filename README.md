@@ -1,6 +1,10 @@
-# Geode Interferometer — Phase XV: Level 2 (Advanced)
+# Geode Interferometer — Phase XVI: Moving Crystal Hazards
 
 A 2D strategy/puzzle game environment built with **HTML5 Canvas**, **CSS3**, and vanilla **JavaScript** (zero build tools or external dependencies).
+
+## Phase XVI Highlights (Moving Crystal Hazards)
+- **Patrolling Resonant Crystal Shards (`js/shards.js`)**: Shards can now patrol smoothly along horizontal or vertical tracks, dynamically disturbing wave patterns in real time and forcing players to reposition their Wave Splitters.
+- **Activated in Level 2 (`L2 · Harmonic Labyrinth`)**: 3 moving Resonant Crystal Shards (`h1`, `h2`, `h3`) patrol the North, Center, and South wave lanes with visible dashed patrol tracks.
 
 ## Phase XV Highlights (Level 2 · Harmonic Labyrinth)
 - **Advanced Multi-Splitter Level (`L2`)**: Features **4 Wave Splitters** (`s1`–`s4`), **10 interconnected wave channels (`W1`–`W10`)**, dual opposing-phase emitters (`0°` & `180°`), timed color-coded barriers (`b1`, `b2`), 2 destructive ripple channels (`R1`, `R2`), and a central Resonant Crystal Shard (`h1`).
