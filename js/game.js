@@ -668,7 +668,8 @@
     const rippleStats = rippleSystem.getStats();
     const activeSplitters = state.nodes.filter((n) => n.type === 'splitter' && n.energized).length;
     const totalSplitters = state.nodes.filter((n) => n.type === 'splitter').length;
-    elNodesCount.textContent = String(state.nodes.length);
+    const openSockets = state.sockets.filter((s) => !s.occupiedBy).length;
+    elNodesCount.textContent = `${state.nodes.length} (+${openSockets})`;
     elBarriersCount.textContent = String(state.chamber.barriers.length);
     elSplittersCount.textContent = `${activeSplitters}/${totalSplitters}`;
     elCancelCount.textContent = String(interStats.destructive);
@@ -761,23 +762,27 @@
     }
 
     if (state.hoverSocketIdx >= 0) {
+      const sock = state.sockets[state.hoverSocketIdx];
       elInspectorCard.classList.add('active');
       const isSplitPlace = state.mode === 'placeSplitter';
       const activeSplitter = getSelectedSplitter();
       const canMoveHere = state.mode === 'move' && activeSplitter;
-      elInspectorDot.style.background = canMoveHere ? COLOR_MAP.emerald : isSplitPlace ? COLOR_MAP.violet : COLOR_MAP.cyan;
+      const affinityHex = (sock && sock.affinity && COLOR_MAP[sock.affinity]) || COLOR_MAP.cyan;
+      elInspectorDot.style.background = canMoveHere ? COLOR_MAP.emerald : isSplitPlace ? COLOR_MAP.violet : affinityHex;
       elInspectorDot.style.color = elInspectorDot.style.background;
-      elInspectorTitle.textContent = 'Empty Rune Socket';
+      elInspectorTitle.textContent = sock && sock.id ? `Crystal Node ${sock.id}` : 'Crystal Node Anchor';
       elInspectorHint.textContent = canMoveHere
-        ? `Click to move ${activeSplitter.label} to this rune socket.`
+        ? `Click to shift ${activeSplitter.label} to this Crystal Node.`
         : state.mode === 'place' || isSplitPlace
           ? state.shards > 0
             ? isSplitPlace
-              ? 'Click to mount a dual-path Wave Splitter (-1 shard).'
+              ? 'Click to place a dual-path Wave Splitter (-1 shard).'
               : 'Click to place a rotatable Quartz Deflector (-1 shard).'
             : 'No prism shards left. Reclaim a placed node first.'
-          : 'Drag any Wave Splitter here, or choose Prism (2) / Splitter (4) to place.';
-      elInspectorMeta.textContent = canMoveHere ? 'MOVE DESTINATION · READY' : `SHARDS AVAILABLE: ${state.shards}`;
+          : 'Drag any Wave Splitter here to shift it, or choose Splitter (4) / Prism (2) to place.';
+      elInspectorMeta.textContent = canMoveHere
+        ? 'SHIFT DESTINATION · READY'
+        : `OPEN ANCHOR · SHARDS: ${state.shards}`;
       return;
     }
 

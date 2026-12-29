@@ -1,6 +1,12 @@
-# Geode Interferometer — Phase VII: Destructive Ripples
+# Geode Interferometer — Phase VIII: Crystal Nodes
 
 A 2D strategy/puzzle game environment built with **HTML5 Canvas**, **CSS3**, and vanilla **JavaScript** (zero build tools or external dependencies).
+
+## Phase VIII Highlights (Crystal Nodes)
+- **Expanded Crystal Node Network (`N1`–`N10` per chamber)**: Every chamber now features 10 strategically positioned **Crystal Nodes** distributed across the upper, center, lower, left, and right lanes of the playing area.
+- **Hexagonal Quartz Anchor Pads**: Each open Crystal Node renders as a glowing faceted hexagonal anchor with mineral affinity tinting (`cyan`, `violet`, `amber`, `emerald`, `rose`), magnetic shift halos, and `N1`–`N10` labels when placing or shifting.
+- **Seamless Wave Splitter Placement & Shifting**: Players can place new Wave Splitters (`4`) or shift existing Wave Splitters (`Drag & Drop`, `Move (5)` mode, or `Tab` + `WASD`) across any Crystal Node in the arena.
+- **Live Node Telemetry**: The top-bar `Nodes` chip displays active nodes plus available Crystal Node anchors (`+open`), and hovering any Crystal Node displays its ID and readiness in the Target Readout card.
 
 ## Phase VII Highlights (Destructive Ripples)
 - **Dedicated `RippleSystem` Engine** (`js/ripples.js`): Spawns crimson spiked **Destructive Ripples** that travel down hazard fault channels (`R1`, `R2`) toward target Collector Geodes.

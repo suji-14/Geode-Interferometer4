@@ -884,75 +884,105 @@
         const s = sockets[i];
         if (s.occupiedBy) continue;
         const hovered = i === hoverSocketIdx || i === snapSocketIdx;
-        const pulse = 0.55 + 0.45 * Math.sin(time * 3.4 + i);
+        const pulse = 0.55 + 0.45 * Math.sin(time * 3.4 + i * 0.7);
         const activePlace = mode === 'place' || mode === 'placeSplitter';
         const activeMove = moveHighlightActive;
+        const affinityHex = (s.affinity && COLOR_MAP[s.affinity]) || COLOR_MAP.cyan;
         const socketColor = activeMove
           ? COLOR_MAP.emerald
           : mode === 'placeSplitter'
             ? COLOR_MAP.violet
-            : COLOR_MAP.cyan;
+            : activePlace
+              ? COLOR_MAP.cyan
+              : affinityHex;
 
         ctx.save();
         ctx.translate(s.x, s.y);
 
-        // Pulsing magnetic halo when a Wave Splitter is ready to move here
+        // Soft ambient crystal-anchor floor bloom
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const bloomR = hovered ? 34 : activePlace || activeMove ? 28 : 22;
+        const bg = ctx.createRadialGradient(0, 0, 2, 0, 0, bloomR);
+        bg.addColorStop(0, U.rgba(socketColor, (hovered ? 0.38 : activePlace || activeMove ? 0.22 : 0.12) * pulse));
+        bg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = bg;
+        ctx.beginPath();
+        ctx.arc(0, 0, bloomR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // Pulsing magnetic halo when a Wave Splitter is ready to shift here
         if (activeMove) {
           ctx.beginPath();
           ctx.arc(0, 0, hovered ? 32 : 25 + pulse * 4, 0, Math.PI * 2);
-          ctx.strokeStyle = U.rgba(COLOR_MAP.emerald, hovered ? 0.9 : 0.25 + 0.22 * pulse);
+          ctx.strokeStyle = U.rgba(COLOR_MAP.emerald, hovered ? 0.92 : 0.26 + 0.22 * pulse);
           ctx.lineWidth = hovered ? 2.2 : 1.2;
           ctx.stroke();
         }
 
+        // Hexagonal crystalline anchor pad
         ctx.beginPath();
-        ctx.arc(0, 0, hovered ? 24 : 20, 0, Math.PI * 2);
+        const hexR = hovered ? 22 : 19;
+        for (let k = 0; k < 6; k++) {
+          const a = (k / 6) * Math.PI * 2 + Math.PI / 6;
+          const hx = Math.cos(a) * hexR;
+          const hy = Math.sin(a) * hexR;
+          if (k === 0) ctx.moveTo(hx, hy);
+          else ctx.lineTo(hx, hy);
+        }
+        ctx.closePath();
         ctx.fillStyle = activePlace || activeMove
-          ? U.rgba(socketColor, hovered ? 0.26 : 0.1 * pulse)
-          : 'rgba(10, 18, 36, 0.48)';
+          ? U.rgba(socketColor, hovered ? 0.24 : 0.1 * pulse)
+          : 'rgba(10, 18, 36, 0.56)';
         ctx.fill();
-
-        ctx.beginPath();
-        ctx.arc(0, 0, 19, 0, Math.PI * 2);
-        ctx.setLineDash([4, 4]);
+        ctx.lineWidth = hovered ? 2.1 : 1.3;
         ctx.strokeStyle = activePlace || activeMove
-          ? U.rgba(socketColor, hovered ? 0.98 : 0.52 + 0.24 * pulse)
-          : U.rgba('#8ccbff', hovered ? 0.62 : 0.26);
-        ctx.lineWidth = hovered ? 2.1 : 1.25;
+          ? U.rgba(socketColor, hovered ? 0.98 : 0.56 + 0.24 * pulse)
+          : U.rgba(affinityHex, hovered ? 0.78 : 0.34 + 0.12 * pulse);
         ctx.stroke();
-        ctx.setLineDash([]);
 
+        // Inner faceted quartz crystal core inside the anchor pad
         if (mode === 'placeSplitter') {
-          // Tiny Y-fork preview glyph inside empty socket
           ctx.beginPath();
           ctx.moveTo(-7, 0);
           ctx.lineTo(0, 0);
           ctx.lineTo(6, -6);
           ctx.moveTo(0, 0);
           ctx.lineTo(6, 6);
-          ctx.strokeStyle = U.rgba('#f0d8ff', hovered ? 0.98 : 0.68);
+          ctx.strokeStyle = U.rgba('#f0d8ff', hovered ? 0.98 : 0.72);
           ctx.lineWidth = 1.6;
           ctx.stroke();
         } else if (activeMove) {
-          // Target anchor crosshair inside move destination socket
           ctx.beginPath();
           ctx.moveTo(-6, 0);
           ctx.lineTo(6, 0);
           ctx.moveTo(0, -6);
           ctx.lineTo(0, 6);
-          ctx.strokeStyle = U.rgba('#d8fff4', hovered ? 0.98 : 0.65);
+          ctx.strokeStyle = U.rgba('#d8fff4', hovered ? 0.98 : 0.7);
           ctx.lineWidth = 1.5;
           ctx.stroke();
         } else {
           ctx.beginPath();
-          ctx.moveTo(0, -6);
-          ctx.lineTo(6, 0);
-          ctx.lineTo(0, 6);
-          ctx.lineTo(-6, 0);
+          ctx.moveTo(0, -7);
+          ctx.lineTo(5.5, 0);
+          ctx.lineTo(0, 7);
+          ctx.lineTo(-5.5, 0);
           ctx.closePath();
-          ctx.strokeStyle = activePlace ? U.rgba('#c8ffff', hovered ? 0.96 : 0.58) : 'rgba(155, 200, 255, 0.36)';
-          ctx.lineWidth = 1.2;
+          ctx.fillStyle = U.rgba(affinityHex, hovered ? 0.55 : 0.22 + 0.12 * pulse);
+          ctx.fill();
+          ctx.strokeStyle = U.rgba('#dff7ff', hovered ? 0.95 : 0.5);
+          ctx.lineWidth = 1.1;
           ctx.stroke();
+        }
+
+        // Subtle Crystal Node ID badge (N1..N10) when hovered or placing/shifting
+        if (s.id && (hovered || activePlace || activeMove)) {
+          ctx.font = '600 8.5px "Cascadia Code", ui-monospace, monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = U.rgba('#d8f4ff', hovered ? 0.95 : 0.58);
+          ctx.fillText(s.id, 0, 27);
         }
 
         ctx.restore();
