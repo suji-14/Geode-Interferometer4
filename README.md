@@ -1,6 +1,12 @@
-# Geode Interferometer — Phase IX: Color-Coded Dynamic Barriers
+# Geode Interferometer — Phase X: Barrier Timing
 
 A 2D strategy/puzzle game environment built with **HTML5 Canvas**, **CSS3**, and vanilla **JavaScript** (zero build tools or external dependencies).
+
+## Phase X Highlights (Regular-Interval Barrier Timing)
+- **Synchronized Regular-Interval Switching**: Color-coded barriers switch cleanly at regular intervals (`3.0s` default) through **Red (`BLOCKED`) → Amber (`WARNING`) → Cyan (`OPEN`) → Red (`BLOCKED`)**, giving players a predictable rhythm to adjust their **Wave Splitters** (`Q/E`, `F`, `Drag`, or `WASD`).
+- **On-Barrier Countdown Badges & `Shift` Telemetry**: Every timed barrier displays its live remaining countdown (`2.4s`) right above the gate, paired with a top-bar **`Shift`** timer chip.
+- **Adjustable Timing Cadence (`T` or `Timing` button)**: Cycle the regular barrier switch interval between `3.0s` (Standard), `2.0s` (Fast), and `4.5s` (Slow).
+- **Chamber VIII — *Chrono Prism***: Staggered North/South/Center timed gates switch in regular `3.0s` cadence, challenging players to tune and shift Wave Splitters in rhythm with the opening Cyan gates.
 
 ## Phase IX Highlights (Color-Coded Dynamic Barriers)
 - **Dedicated `BarrierSystem` Engine** (`js/barriers.js`): Introduces dynamic color-coded barriers that cycle live during gameplay through three distinct states:
@@ -92,6 +98,7 @@ A 2D strategy/puzzle game environment built with **HTML5 Canvas**, **CSS3**, and
 - **L**: Toggle side legend panel
 - **Space**: Emit synchronized energy wave surge
 - **V**: Cycle wave speed (`1×` / `1.6×` / `0.5×`)
+- **T**: Cycle regular barrier timing interval (`3.0s` / `2.0s` / `4.5s`)
 - **R**: Reset current chamber
 - **M**: Toggle harmonic sound
 

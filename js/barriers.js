@@ -1,9 +1,8 @@
 /**
- * Geode Interferometer — Phase IX: Color-Coded Dynamic Barriers.
- * Manages barriers that cycle through three live states during gameplay:
- *   - red   (BLOCKED): solid barrier, blocks incoming wave beams
- *   - amber (WARNING): pulsing caution barrier, about to transition (blocks beams)
- *   - cyan  (OPEN):    hollow energy gate, allows wave beams to pass freely
+ * Geode Interferometer — Phase X: Regular-Interval Barrier Timing.
+ * Barriers switch between Red (BLOCKED), Amber (WARNING), and Cyan (OPEN)
+ * at regular intervals so players can anticipate shifts and adjust their
+ * Wave Splitters in rhythm with the cavern gates.
  */
 (function (global) {
   'use strict';
@@ -14,39 +13,41 @@
       label: 'BLOCKED',
       color: '#ff3b5c',
       blocks: true,
-      duration: 3.4,
     },
     amber: {
       id: 'amber',
       label: 'WARNING',
       color: '#ffca3a',
       blocks: true,
-      duration: 1.8,
     },
     cyan: {
       id: 'cyan',
       label: 'OPEN',
       color: '#38f6ff',
       blocks: false,
-      duration: 3.6,
     },
   };
 
-  const DEFAULT_CYCLE = ['red', 'amber', 'cyan', 'amber'];
+  // Regular 3-step cadence: Red -> Amber -> Cyan -> Red ...
+  const DEFAULT_CYCLE = ['red', 'amber', 'cyan'];
+  const DEFAULT_INTERVAL = 3.0; // seconds per barrier phase
 
   class BarrierSystem {
     constructor() {
       this.barriers = [];
+      this.intervalSeconds = DEFAULT_INTERVAL;
+      this.beatCount = 0;
     }
 
     initChamber(chamber) {
+      this.beatCount = 0;
+      const baseInterval = chamber.barrierInterval || this.intervalSeconds || DEFAULT_INTERVAL;
       this.barriers = (chamber.barriers || []).map((b, idx) => {
         const isColorCoded = b.kind === 'color' || Boolean(b.cycle);
         const cycle = b.cycle || DEFAULT_CYCLE;
         const startIdx = b.cycleStart !== undefined ? b.cycleStart % cycle.length : idx % cycle.length;
         const colorState = isColorCoded ? cycle[startIdx] : null;
-        const durations = b.durations || null;
-        const dur = isColorCoded ? (durations && durations[colorState]) || BARRIER_STATES[colorState].duration : 0;
+        const interval = b.interval || baseInterval;
 
         return {
           ...b,
@@ -54,17 +55,25 @@
           cycle,
           cycleIndex: startIdx,
           colorState,
-          durations,
-          timer: isColorCoded ? dur - (b.phaseOffset || 0) % dur : 0,
-          maxTimer: dur,
+          interval,
+          timer: isColorCoded ? interval : 0,
+          maxTimer: interval,
           flash: 0,
         };
       });
     }
 
-    /**
-     * Returns true if this barrier currently blocks optical wave beams.
-     */
+    setIntervalSeconds(sec) {
+      this.intervalSeconds = sec;
+      for (const b of this.barriers) {
+        if (!b.isColorCoded) continue;
+        const ratio = b.maxTimer > 0 ? b.timer / b.maxTimer : 1;
+        b.interval = sec;
+        b.maxTimer = sec;
+        b.timer = Math.max(0.05, sec * ratio);
+      }
+    }
+
     doesBlock(barrier) {
       if (!barrier.isColorCoded) return true;
       const cfg = BARRIER_STATES[barrier.colorState];
@@ -75,6 +84,14 @@
       if (!barrier.isColorCoded) return null;
       const nextIdx = (barrier.cycleIndex + 1) % barrier.cycle.length;
       return barrier.cycle[nextIdx];
+    }
+
+    getNextShiftSeconds() {
+      let minT = Infinity;
+      for (const b of this.barriers) {
+        if (b.isColorCoded && b.timer < minT) minT = b.timer;
+      }
+      return minT === Infinity ? null : Math.max(0, minT);
     }
 
     update(dt, speedMult = 1.0, onShift = null) {
@@ -90,10 +107,11 @@
           const prevBlocks = this.doesBlock(b);
           b.cycleIndex = (b.cycleIndex + 1) % b.cycle.length;
           b.colorState = b.cycle[b.cycleIndex];
-          const dur = (b.durations && b.durations[b.colorState]) || BARRIER_STATES[b.colorState].duration;
-          b.timer = dur;
-          b.maxTimer = dur;
+          b.maxTimer = b.interval || this.intervalSeconds;
+          b.timer += b.maxTimer;
+          if (b.timer <= 0) b.timer = b.maxTimer;
           b.flash = 1.0;
+          this.beatCount += 1;
 
           const nowBlocks = this.doesBlock(b);
           if (prevBlocks !== nowBlocks) {
@@ -117,6 +135,7 @@
         openCount,
         warnCount,
         blockedCount,
+        nextShift: this.getNextShiftSeconds(),
       };
     }
   }

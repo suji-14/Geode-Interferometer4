@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Geode Interferometer — Phase IX: Color-Coded Barriers</title>
+  <title>Geode Interferometer — Phase X: Barrier Timing</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -14,7 +14,7 @@
         <span class="brand-gem" aria-hidden="true"></span>
         <div>
           <h1 class="brand-title">Geode Interferometer</h1>
-          <p class="brand-subtitle">Phase IX · <span id="chamber-name">Resonance Entry</span></p>
+          <p class="brand-subtitle">Phase X · <span id="chamber-name">Resonance Entry</span></p>
         </div>
       </div>
 
@@ -26,6 +26,7 @@
         <button class="hud-btn chamber-btn" data-chamber="4" title="Chamber V: Null Junction (Interference)">V</button>
         <button class="hud-btn chamber-btn" data-chamber="5" title="Chamber VI: Ripple Breach (Destructive Ripples)">VI</button>
         <button class="hud-btn chamber-btn" data-chamber="6" title="Chamber VII: Chromatic Gate (Color Barriers)">VII</button>
+        <button class="hud-btn chamber-btn" data-chamber="7" title="Chamber VIII: Chrono Prism (Barrier Timing)">VIII</button>
       </div>
 
       <section class="metrics-strip" aria-label="Arena telemetry">
@@ -36,6 +37,10 @@
         <div class="metric-chip">
           <span class="metric-label">Barriers</span>
           <span class="metric-value metric-amber" id="metric-barriers">0</span>
+        </div>
+        <div class="metric-chip">
+          <span class="metric-label">Shift</span>
+          <span class="metric-value metric-cyan" id="metric-shift">—</span>
         </div>
         <div class="metric-chip">
           <span class="metric-label">Splitters</span>
@@ -190,6 +195,9 @@
         </button>
         <button class="hud-btn" id="btn-speed" title="Cycle wave travel speed (V)">
           Speed: 1×
+        </button>
+        <button class="hud-btn" id="btn-timing" title="Cycle regular barrier switch interval: 3.0s / 2.0s / 4.5s (T)">
+          Timing: 3.0s
         </button>
       </div>
 

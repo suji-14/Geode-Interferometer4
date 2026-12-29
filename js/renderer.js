@@ -535,18 +535,19 @@
           ctx.arc(len * 0.5, 0, 3.6, 0, Math.PI * 2);
           ctx.fill();
 
-          // Crisp state label when hovered or in warning state
-          if (hovered || isWarn || b.flash > 0.2) {
-            ctx.rotate(-angle);
-            const label = isOpen ? 'OPEN' : isWarn ? 'WARNING' : 'BLOCKED';
-            ctx.font = '700 8.5px "Cascadia Code", ui-monospace, monospace';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillStyle = 'rgba(6, 10, 22, 0.86)';
-            ctx.fillRect(-26, -h * 0.5 - 16, 52, 12);
-            ctx.fillStyle = col;
-            ctx.fillText(label, 0, -h * 0.5 - 10);
-          }
+          // Crisp state + countdown badge on timed color-coded barriers
+          ctx.rotate(-angle);
+          const label = isOpen ? 'OPEN' : isWarn ? 'WARN' : 'LOCK';
+          const secs = b.timer !== undefined ? b.timer.toFixed(1) + 's' : '';
+          ctx.font = '700 8.5px "Cascadia Code", ui-monospace, monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          const badgeText = hovered || isWarn ? `${label} ${secs}` : secs;
+          const badgeW = hovered || isWarn ? 64 : 36;
+          ctx.fillStyle = 'rgba(6, 10, 22, 0.86)';
+          ctx.fillRect(-badgeW * 0.5, -h * 0.5 - 16, badgeW, 12);
+          ctx.fillStyle = col;
+          ctx.fillText(badgeText, 0, -h * 0.5 - 10);
 
           ctx.restore();
           continue;

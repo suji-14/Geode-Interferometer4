@@ -22,6 +22,7 @@
   const elChamberName = document.getElementById('chamber-name');
   const elNodesCount = document.getElementById('metric-nodes');
   const elBarriersCount = document.getElementById('metric-barriers');
+  const elShiftTimer = document.getElementById('metric-shift');
   const elSplittersCount = document.getElementById('metric-splitters');
   const elCancelCount = document.getElementById('metric-cancel');
   const elRipplesCount = document.getElementById('metric-ripples');
@@ -42,6 +43,7 @@
   const elBtnLegend = document.getElementById('btn-legend');
   const elBtnPulse = document.getElementById('btn-pulse');
   const elBtnSpeed = document.getElementById('btn-speed');
+  const elBtnTiming = document.getElementById('btn-timing');
   const elBtnSplitMode = document.getElementById('btn-split-mode');
   const elBtnPhase = document.getElementById('btn-phase');
   const elBtnAudio = document.getElementById('btn-audio');
@@ -54,6 +56,13 @@
     { mult: 0.5, label: 'Speed: 0.5×' },
   ];
   let speedIdx = 0;
+
+  const TIMING_STEPS = [
+    { sec: 3.0, label: 'Timing: 3.0s' },
+    { sec: 2.0, label: 'Timing: 2.0s' },
+    { sec: 4.5, label: 'Timing: 4.5s' },
+  ];
+  let timingIdx = 0;
 
   const NODE_HIT_RADIUS = 34;
   const NODE_BEAM_RADIUS = 24;
@@ -193,6 +202,15 @@
     waveSystem.speedMultiplier = step.mult;
     elBtnSpeed.textContent = step.label;
     elBtnSpeed.classList.toggle('active', step.mult !== 1.0);
+  }
+
+  function cycleBarrierTiming() {
+    timingIdx = (timingIdx + 1) % TIMING_STEPS.length;
+    const step = TIMING_STEPS[timingIdx];
+    barrierSystem.setIntervalSeconds(step.sec);
+    elBtnTiming.textContent = step.label;
+    elBtnTiming.classList.toggle('active', step.sec !== 3.0);
+    syncHud();
   }
 
   function updateCursor() {
@@ -676,6 +694,7 @@
     const bStats = barrierSystem.getStats();
     elNodesCount.textContent = `${state.nodes.length} (+${openSockets})`;
     elBarriersCount.textContent = bStats.colorCount > 0 ? `${bStats.openCount}/${bStats.total}` : String(bStats.total);
+    elShiftTimer.textContent = bStats.nextShift !== null ? `${bStats.nextShift.toFixed(1)}s` : '—';
     elSplittersCount.textContent = `${activeSplitters}/${totalSplitters}`;
     elCancelCount.textContent = String(interStats.destructive);
     elRipplesCount.textContent = rippleStats.hasRipples ? `${rippleStats.active}/${rippleStats.cancelled}` : '0';
@@ -1142,6 +1161,7 @@
     if (k === 'c') return toggleChannels();
     if (k === 'l') return toggleLegend();
     if (k === 'v') return cycleWaveSpeed();
+    if (k === 't') return cycleBarrierTiming();
     if (evt.code === 'Space') {
       evt.preventDefault();
       return emitWaveSurge();
@@ -1179,6 +1199,7 @@
   elBtnLegend.addEventListener('click', toggleLegend);
   elBtnPulse.addEventListener('click', emitWaveSurge);
   elBtnSpeed.addEventListener('click', cycleWaveSpeed);
+  elBtnTiming.addEventListener('click', cycleBarrierTiming);
   elBtnSplitMode.addEventListener('click', () => {
     const targetId = state.selectedId || state.hoverId;
     const node = targetId ? state.nodes.find((n) => n.id === targetId) : null;
@@ -1275,11 +1296,13 @@
     renderer.render(state, elapsed);
 
     hudTick += dt;
-    if (hudTick >= 0.25) {
+    if (hudTick >= 0.15) {
       hudTick = 0;
       elWavesCount.textContent = String(waveSystem.getStats().totalEntities);
       const rs = rippleSystem.getStats();
       elRipplesCount.textContent = rs.hasRipples ? `${rs.active}/${rs.cancelled}` : '0';
+      const ns = barrierSystem.getNextShiftSeconds();
+      elShiftTimer.textContent = ns !== null ? `${ns.toFixed(1)}s` : '—';
     }
 
     requestAnimationFrame(frame);
