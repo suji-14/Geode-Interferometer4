@@ -12,6 +12,7 @@
   const canvas = document.getElementById('cave-canvas');
   const renderer = new CaveRenderer(canvas);
   const waveSystem = new WaveSystem();
+  const interferenceSystem = new InterferenceSystem();
   const audio = new CrystalAudio();
 
   // Layout & HUD elements
@@ -20,6 +21,7 @@
   const elNodesCount = document.getElementById('metric-nodes');
   const elBarriersCount = document.getElementById('metric-barriers');
   const elSplittersCount = document.getElementById('metric-splitters');
+  const elCancelCount = document.getElementById('metric-cancel');
   const elMovesCount = document.getElementById('metric-moves');
   const elWavesCount = document.getElementById('metric-waves');
   const elLinks = document.getElementById('metric-links');
@@ -38,6 +40,7 @@
   const elBtnPulse = document.getElementById('btn-pulse');
   const elBtnSpeed = document.getElementById('btn-speed');
   const elBtnSplitMode = document.getElementById('btn-split-mode');
+  const elBtnPhase = document.getElementById('btn-phase');
   const elBtnAudio = document.getElementById('btn-audio');
   const elBtnNext = document.getElementById('btn-next-chamber');
   const elBtnDismiss = document.getElementById('btn-dismiss-banner');
@@ -79,6 +82,7 @@
     bannerDismissed: false,
     nextPlacedUid: 1,
     waveSystem,
+    interferenceSystem,
     dragState: {
       active: false,
       pending: false,
@@ -97,6 +101,9 @@
       visualX: n.x,
       visualY: n.y,
       visualAngle: n.angle,
+      phase: n.phase !== undefined ? n.phase : 0,
+      incomingPhases: [],
+      cancelled: false,
       energized: n.type === 'emitter',
       hitPower: 0,
       placed: false,
@@ -125,6 +132,7 @@
     state.dragState.snapTarget = null;
 
     waveSystem.initChamber(state.chamber);
+    interferenceSystem.initChamber(state.chamber);
 
     elChamberName.textContent = state.chamber.name;
     document.querySelectorAll('.chamber-btn').forEach((btn) => {
@@ -425,6 +433,8 @@
     for (const n of state.nodes) {
       n.energized = n.type === 'emitter';
       n.hitPower = n.type === 'emitter' ? 1 : 0;
+      n.incomingPhases = [];
+      n.cancelled = false;
     }
 
     const queue = [];
@@ -434,6 +444,7 @@
           ox: n.x,
           oy: n.y,
           angle: n.angle,
+          phaseDeg: n.phase !== undefined ? n.phase : 0,
           color: n.color,
           power: 1,
           ignoreId: n.id,
@@ -464,6 +475,7 @@
         color: ray.color,
         power: ray.power,
         phase: ray.phase,
+        phaseDeg: ray.phaseDeg,
         hitWall: hit.hitType === 'wall',
         hitKind: hit.hitKind,
       });
@@ -472,12 +484,13 @@
         const target = hit.hitNode;
         target.energized = true;
         target.hitPower += ray.power;
+        target.incomingPhases.push(ray.phaseDeg);
 
         if (target.type === 'collector' || ray.depth >= MAX_BOUNCES) {
           continue;
         }
 
-        const key = `${target.id}|${Math.round(target.angle)}|${ray.color}|${Math.round(ray.power * 10)}`;
+        const key = `${target.id}|${Math.round(target.angle)}|${ray.phaseDeg}|${ray.color}|${Math.round(ray.power * 10)}`;
         if (seenNodeAngle.has(key)) continue;
         seenNodeAngle.add(key);
 
@@ -486,6 +499,7 @@
             ox: target.x,
             oy: target.y,
             angle: target.angle,
+            phaseDeg: ray.phaseDeg,
             color: U.mixHexToHex(ray.color, target.color, 0.25),
             power: ray.power,
             ignoreId: target.id,
@@ -497,6 +511,7 @@
             ox: target.x,
             oy: target.y,
             angle: target.angle,
+            phaseDeg: ray.phaseDeg,
             color: U.mixHexToHex(ray.color, target.color, 0.55),
             power: Math.min(2, ray.power * 1.45),
             ignoreId: target.id,
@@ -511,6 +526,7 @@
             ox: target.x,
             oy: target.y,
             angle: target.angle - splitCfg.spread,
+            phaseDeg: ray.phaseDeg,
             color: branchColorA,
             power: Math.max(0.88, ray.power * 0.94),
             ignoreId: target.id,
@@ -521,6 +537,7 @@
             ox: target.x,
             oy: target.y,
             angle: target.angle + splitCfg.spread,
+            phaseDeg: ray.phaseDeg,
             color: branchColorB,
             power: Math.max(0.88, ray.power * 0.94),
             ignoreId: target.id,
@@ -531,7 +548,26 @@
       }
     }
 
-    // Beam-beam interference crossings
+    // Evaluate phase cancellation / amplification at every collector struck by 2+ waves
+    for (const n of state.nodes) {
+      if (n.type === 'collector' && n.incomingPhases.length >= 2) {
+        let sumX = 0;
+        let sumY = 0;
+        for (const deg of n.incomingPhases) {
+          const r = U.degToRad(deg);
+          sumX += Math.cos(r);
+          sumY += Math.sin(r);
+        }
+        const netMag = Math.hypot(sumX, sumY);
+        if (netMag < 0.35) {
+          n.cancelled = true;
+          n.energized = false;
+          n.hitPower = 0;
+        }
+      }
+    }
+
+    // Beam-beam interference crossings with phase evaluation
     const interferences = [];
     for (let i = 0; i < segments.length; i++) {
       for (let j = i + 1; j < segments.length; j++) {
@@ -541,12 +577,14 @@
         if (!hit) continue;
         const nearNode = state.nodes.some((n) => U.dist(n.x, n.y, hit.x, hit.y) < 26);
         if (nearNode) continue;
+        const sup = window.computeSuperposition(a.phaseDeg, b.phaseDeg);
         interferences.push({
           x: hit.x,
           y: hit.y,
+          mode: sup.mode,
           color: U.mixHexToHex(a.color, b.color, 0.5),
           colorB: b.color,
-          strength: Math.min(2, (a.power + b.power) * 0.5),
+          strength: sup.mode === 'constructive' ? Math.min(2, (a.power + b.power) * 0.65) : Math.min(2, (a.power + b.power) * 0.5),
         });
       }
     }
@@ -554,6 +592,7 @@
     state.beamSegments = segments;
     state.interferences = interferences;
     waveSystem.syncWithBeams(state.nodes, segments);
+    interferenceSystem.syncWithNodes(state.nodes);
 
     const collectors = state.nodes.filter((n) => n.type === 'collector');
     const energizedCollectors = collectors.filter((n) => n.energized);
@@ -601,11 +640,13 @@
 
   function syncHud() {
     const waveStats = waveSystem.getStats();
+    const interStats = interferenceSystem.getStats(state.interferences);
     const activeSplitters = state.nodes.filter((n) => n.type === 'splitter' && n.energized).length;
     const totalSplitters = state.nodes.filter((n) => n.type === 'splitter').length;
     elNodesCount.textContent = String(state.nodes.length);
     elBarriersCount.textContent = String(state.chamber.barriers.length);
     elSplittersCount.textContent = `${activeSplitters}/${totalSplitters}`;
+    elCancelCount.textContent = String(interStats.destructive);
     elMovesCount.textContent = String(state.moves);
     elWavesCount.textContent = String(waveStats.totalEntities);
     elLinks.textContent = `${state.connectedCollectors} / ${state.totalCollectors}`;
@@ -625,17 +666,38 @@
       elBtnSplitMode.classList.remove('active');
     }
 
+    if (activeNode && activeNode.type === 'emitter') {
+      const anti = Math.round(activeNode.phase || 0) % 360 === 180;
+      elBtnPhase.disabled = false;
+      elBtnPhase.textContent = anti ? 'Phase: 180° (−)' : 'Phase: 0° (+)';
+      elBtnPhase.classList.toggle('antiphase', anti);
+      elBtnPhase.classList.toggle('active', !anti);
+    } else {
+      elBtnPhase.disabled = true;
+      elBtnPhase.textContent = 'Phase: 0° (+)';
+      elBtnPhase.classList.remove('antiphase', 'active');
+    }
+
     if (activeNode) {
       const node = activeNode;
       elInspectorCard.classList.add('active');
-      elInspectorDot.style.background = node.color;
-      elInspectorDot.style.color = node.color;
+      elInspectorDot.style.background = node.cancelled ? COLOR_MAP.rose : node.color;
+      elInspectorDot.style.color = node.cancelled ? COLOR_MAP.rose : node.color;
       elInspectorTitle.textContent = node.label;
       if (node.type === 'collector') {
-        elInspectorHint.textContent = node.energized
-          ? 'Core energized and locked into chamber resonance.'
-          : 'Route a wave beam around barriers to activate this geode.';
-        elInspectorMeta.textContent = `ROLE: COLLECTOR · ${node.energized ? 'LOCKED' : 'IDLE'}`;
+        if (node.cancelled) {
+          elInspectorHint.textContent = 'Opposing 180° waves cancelled each other here! Flip one emitter phase (P) to unlock.';
+          elInspectorMeta.textContent = 'ROLE: COLLECTOR · CANCELLED (⊘)';
+        } else {
+          elInspectorHint.textContent = node.energized
+            ? 'Core energized and locked into chamber resonance.'
+            : 'Route a wave beam around barriers to activate this geode.';
+          elInspectorMeta.textContent = `ROLE: COLLECTOR · ${node.energized ? 'LOCKED' : 'IDLE'}`;
+        }
+      } else if (node.type === 'emitter') {
+        const anti = Math.round(node.phase || 0) % 360 === 180;
+        elInspectorHint.textContent = 'Press P to flip wave phase between 0° (+) and 180° (−) for constructive or destructive interference.';
+        elInspectorMeta.textContent = `EMITTER · PHASE ${anti ? '180° (−)' : '0° (+)'}`;
       } else if (state.mode === 'remove' && !node.fixed) {
         elInspectorHint.textContent = 'Click to reclaim this placed node (+1 shard).';
         elInspectorMeta.textContent = `ANGLE: ${Math.round(node.angle)}° · REMOVABLE`;
@@ -693,14 +755,25 @@
     if (state.hoverChannelId) {
       const ch = waveSystem.channelStates.find((c) => c.id === state.hoverChannelId);
       if (ch) {
+        const pair = interferenceSystem.getPairForChannel(ch.id);
         elInspectorCard.classList.add('active');
-        elInspectorDot.style.background = ch.color;
-        elInspectorDot.style.color = ch.color;
+        elInspectorDot.style.background = pair && pair.superposition.mode === 'destructive' ? COLOR_MAP.rose : ch.color;
+        elInspectorDot.style.color = elInspectorDot.style.background;
         elInspectorTitle.textContent = `Wave Channel ${ch.id}`;
-        elInspectorHint.textContent = ch.energized
-          ? 'Carrying active resonant wave packets and high-speed light particles.'
-          : 'Dormant channel carrying ambient trickle waves. Route a beam to energize it.';
-        elInspectorMeta.textContent = `${ch.energized ? 'SURGING' : 'AMBIENT'} · ${Math.round(ch.length)}px · FREQ ${ch.frequency}`;
+        if (pair) {
+          elInspectorHint.textContent =
+            pair.superposition.mode === 'destructive'
+              ? 'Opposing waves meet out of phase (180°) and cancel to zero at the center null node.'
+              : pair.superposition.mode === 'constructive'
+                ? 'Opposing waves meet in phase (0°) and constructively double their amplitude!'
+                : 'Opposing waves partially interfere inside this channel.';
+          elInspectorMeta.textContent = `${pair.superposition.label} · Δ${pair.superposition.delta}° · ${Math.round(ch.length)}px`;
+        } else {
+          elInspectorHint.textContent = ch.energized
+            ? 'Carrying active resonant wave packets and high-speed light particles.'
+            : 'Dormant channel carrying ambient trickle waves. Route a beam to energize it.';
+          elInspectorMeta.textContent = `${ch.energized ? 'SURGING' : 'AMBIENT'} · ${Math.round(ch.length)}px · FREQ ${ch.frequency}`;
+        }
         return;
       }
     }
@@ -718,6 +791,14 @@
     node.angle = (node.angle + deltaDeg + 360) % 360;
     audio.playRotate(node.angle);
     renderer.spawnSparks(node.x, node.y, node.color, 6);
+    recomputeBeams(false);
+  }
+
+  function flipNodePhase(node) {
+    if (!node || node.type !== 'emitter') return;
+    node.phase = Math.round(node.phase || 0) % 360 === 180 ? 0 : 180;
+    audio.playPhaseFlip(node.phase);
+    renderer.spawnSparks(node.x, node.y, node.phase === 180 ? COLOR_MAP.rose : COLOR_MAP.cyan, 12);
     recomputeBeams(false);
   }
 
@@ -997,6 +1078,11 @@
       const node = targetId ? state.nodes.find((n) => n.id === targetId) : null;
       return cycleSplitterMode(node);
     }
+    if (k === 'p') {
+      const targetId = state.selectedId || state.hoverId;
+      const node = targetId ? state.nodes.find((n) => n.id === targetId) : null;
+      return flipNodePhase(node);
+    }
     if (k === 'g') return toggleGrid();
     if (k === 'c') return toggleChannels();
     if (k === 'l') return toggleLegend();
@@ -1043,6 +1129,11 @@
     const node = targetId ? state.nodes.find((n) => n.id === targetId) : null;
     cycleSplitterMode(node);
   });
+  elBtnPhase.addEventListener('click', () => {
+    const targetId = state.selectedId || state.hoverId;
+    const node = targetId ? state.nodes.find((n) => n.id === targetId) : null;
+    flipNodePhase(node);
+  });
   document.getElementById('btn-reset').addEventListener('click', () => loadChamber(state.chamberIndex));
   elBtnAudio.addEventListener('click', () => {
     const on = audio.toggle();
@@ -1086,6 +1177,14 @@
 
     waveSystem.update(dt, state.nodes, (x, y, color, count) => {
       renderer.spawnSparks(x, y, color, count);
+    });
+    interferenceSystem.update(dt, waveSystem.speedMultiplier, (x, y, sup) => {
+      if (sup.mode === 'destructive') {
+        audio.playInterference(true);
+      } else if (sup.mode === 'constructive') {
+        renderer.spawnSparks(x, y, COLOR_MAP.amber, 6);
+        audio.playInterference(false);
+      }
     });
     renderer.updateParticles(dt);
     renderer.render(state, elapsed);

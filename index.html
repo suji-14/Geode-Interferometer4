@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Geode Interferometer — Phase V: Wave Splitter Movement</title>
+  <title>Geode Interferometer — Phase VI: Wave Interference</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -14,7 +14,7 @@
         <span class="brand-gem" aria-hidden="true"></span>
         <div>
           <h1 class="brand-title">Geode Interferometer</h1>
-          <p class="brand-subtitle">Phase V · <span id="chamber-name">Resonance Entry</span></p>
+          <p class="brand-subtitle">Phase VI · <span id="chamber-name">Resonance Entry</span></p>
         </div>
       </div>
 
@@ -23,6 +23,7 @@
         <button class="hud-btn chamber-btn" data-chamber="1" title="Chamber II: Twin Fault">II</button>
         <button class="hud-btn chamber-btn" data-chamber="2" title="Chamber III: Heart of the Geode">III</button>
         <button class="hud-btn chamber-btn" data-chamber="3" title="Chamber IV: Prism Fork">IV</button>
+        <button class="hud-btn chamber-btn" data-chamber="4" title="Chamber V: Null Junction (Interference)">V</button>
       </div>
 
       <section class="metrics-strip" aria-label="Arena telemetry">
@@ -37,6 +38,10 @@
         <div class="metric-chip">
           <span class="metric-label">Splitters</span>
           <span class="metric-value metric-violet" id="metric-splitters">0</span>
+        </div>
+        <div class="metric-chip">
+          <span class="metric-label">Cancel</span>
+          <span class="metric-value metric-rose" id="metric-cancel">0</span>
         </div>
         <div class="metric-chip">
           <span class="metric-label">Moves</span>
@@ -75,6 +80,8 @@
             <li><span class="swatch swatch-collector"></span>Collector Geode</li>
             <li><span class="swatch swatch-stone"></span>Stone Barrier</li>
             <li><span class="swatch swatch-dampener"></span>Dampener Barrier</li>
+            <li><span class="swatch swatch-boost"></span>In-Phase Boost (⊕)</li>
+            <li><span class="swatch swatch-cancel"></span>Anti-Phase Cancel (⊘)</li>
             <li><span class="swatch swatch-socket"></span>Rune Socket</li>
           </ul>
         </div>
@@ -92,9 +99,9 @@
         </div>
 
         <div class="panel-section key-hints">
+          <span><kbd>P</kbd> Flip Wave Phase</span>
           <span><kbd>Drag</kbd> Move Splitter</span>
           <span><kbd>WASD</kbd> Move Node</span>
-          <span><kbd>Tab</kbd> Next Splitter</span>
           <span><kbd>F</kbd> Split Mode</span>
           <span><kbd>Space</kbd> Emit Wave</span>
         </div>
@@ -146,6 +153,9 @@
         <button class="hud-btn" id="btn-split-mode" title="Cycle selected Wave Splitter pattern: V-Fork / T-Split / Wide Y (F)">
           Split: V-Fork
         </button>
+        <button class="hud-btn phase-btn" id="btn-phase" title="Toggle selected crystal wave phase between 0° (+) and 180° (−) to amplify or cancel (P)">
+          Phase: 0° (+)
+        </button>
       </div>
 
       <span class="dock-divider" aria-hidden="true"></span>
@@ -190,6 +200,7 @@
   <script src="js/audio.js"></script>
   <script src="js/levels.js"></script>
   <script src="js/waves.js"></script>
+  <script src="js/interference.js"></script>
   <script src="js/renderer.js"></script>
   <script src="js/game.js"></script>
 </body>

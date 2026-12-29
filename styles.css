@@ -153,6 +153,10 @@ body {
   color: var(--emerald);
 }
 
+.metric-rose {
+  color: var(--rose);
+}
+
 /* Middle Play Workspace */
 .play-workspace {
   display: grid;
@@ -281,6 +285,19 @@ body {
   background: transparent;
   border: 1.5px dashed rgba(130, 210, 255, 0.72);
   border-radius: 50%;
+}
+
+.swatch-boost {
+  background: radial-gradient(circle, #ffffff 0%, var(--amber) 45%, var(--emerald) 100%);
+  border-radius: 50%;
+  box-shadow: 0 0 8px rgba(72, 255, 189, 0.8);
+}
+
+.swatch-cancel {
+  background: #0b0c1a;
+  border: 1.6px dashed var(--rose);
+  border-radius: 50%;
+  box-shadow: 0 0 6px rgba(255, 92, 138, 0.65);
 }
 
 .inspector-panel {
@@ -494,6 +511,13 @@ kbd {
 .hud-btn:disabled {
   opacity: 0.42;
   cursor: not-allowed;
+}
+
+.phase-btn.antiphase {
+  color: #ffe3ed;
+  border-color: rgba(255, 92, 138, 0.78);
+  background: linear-gradient(135deg, rgba(130, 26, 62, 0.88), rgba(68, 22, 74, 0.84));
+  box-shadow: 0 0 12px rgba(255, 92, 138, 0.3);
 }
 
 .chamber-btn {

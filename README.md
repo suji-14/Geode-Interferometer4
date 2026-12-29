@@ -1,6 +1,14 @@
-# Geode Interferometer — Phase V: Wave Splitter Movement
+# Geode Interferometer — Phase VI: Wave Interference System
 
 A 2D strategy/puzzle game environment built with **HTML5 Canvas**, **CSS3**, and vanilla **JavaScript** (zero build tools or external dependencies).
+
+## Phase VI Highlights (Wave Interference & Cancellation)
+- **Dedicated `InterferenceSystem` Engine** (`js/interference.js`): Simulates two opposing waves entering opposite ends of narrow channels and meeting cleanly at the center junction (`t = 0.5`).
+- **Opposite-Phase Cancellation (Destructive Interference, `180°`)**: When opposing waves meet with opposite phases (`+` / `−`), they flatten to zero amplitude at a dark **Cancel Node (`⊘`)** with a dashed rose ring, and trapped collector geodes lose power until phase alignment is restored.
+- **In-Phase Amplification (Constructive Interference, `0°`)**: When opposing waves share the same phase (`+` / `+`), they double into a bright golden-emerald **Boost Antinode (`⊕`)**.
+- **Interactive Phase Flip (`P` or `Phase` button)**: Select any emitter crystal and toggle its polarity between `0° (+)` and `180° (−)` to switch live between cancellation and amplification.
+- **Chamber V — *Null Junction***: Showcases three parallel narrow interference channels—North (`180°` cancellation), Center (collector geode trapped in opposing cancellation until you flip one emitter phase), and South (`0°` constructive boost).
+- **Live Telemetry**: Added a top-bar **`Cancel`** counter chip, legend swatches for `Boost (⊕)` and `Cancel (⊘)`, and channel-hover phase-delta readouts (`Δ180°` / `Δ0°`).
 
 ## Phase V Highlights (Wave Splitter Movement)
 - **Mouse Drag & Drop + Click-to-Move**: Drag any Wave Splitter directly onto an empty rune socket (works in both **Rotate** and **Move** modes), or select a splitter in **Move (`5`)** mode and click any highlighted destination socket. Dragging or clicking onto another Wave Splitter swaps both positions.
@@ -55,6 +63,7 @@ A 2D strategy/puzzle game environment built with **HTML5 Canvas**, **CSS3**, and
 - **Drag** Wave Splitter: Move to any empty rune socket or swap with another splitter
 - **WASD** / **Shift + Arrows**: Move selected Wave Splitter to nearest available socket in that direction
 - **Tab**: Cycle selection through Wave Splitters
+- **P**: Flip selected emitter wave phase (`0° (+)` ↔ `180° (−)`)
 - **F**: Cycle selected Wave Splitter mode (`V-Fork ±45°` / `T-Split ±90°` / `Wide Y ±60°`)
 - **G**: Toggle tactical alignment grid
 - **C**: Toggle wave channel highlights

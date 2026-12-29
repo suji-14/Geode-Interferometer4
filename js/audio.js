@@ -138,6 +138,18 @@
       this.playChime(392.0, 0.13, 0.24);
       setTimeout(() => this.playChime(523.25, 0.12, 0.34), 40);
     }
+
+    playPhaseFlip(phaseDeg) {
+      this.playChime(phaseDeg === 180 ? 293.66 : 587.33, 0.15, 0.3);
+    }
+
+    playInterference(isDestructive) {
+      if (isDestructive) {
+        this.playChime(196.0, 0.1, 0.22);
+      } else {
+        this.playChime(783.99, 0.12, 0.42);
+      }
+    }
   }
 
   global.CrystalAudio = CrystalAudio;

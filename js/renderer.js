@@ -827,14 +827,39 @@
         }
       }
 
-      // Constructive interference rings at beam crossings
+      // Constructive / destructive interference nodes at beam crossings
       for (const inter of interferences) {
-        const pulse = 0.78 + 0.22 * Math.sin(time * 6.5 + inter.x * 0.05);
+        const pulse = 0.78 + 0.22 * Math.sin(time * (inter.mode === 'destructive' ? 4.5 : 6.5) + inter.x * 0.05);
+        if (inter.mode === 'destructive') {
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.beginPath();
+          ctx.arc(inter.x, inter.y, 17 * pulse, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(7, 8, 18, 0.88)';
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = U.rgba(COLOR_MAP.rose, 0.82);
+          ctx.setLineDash([4, 4]);
+          ctx.lineDashOffset = time * 14;
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          ctx.beginPath();
+          ctx.moveTo(inter.x - 7, inter.y);
+          ctx.lineTo(inter.x + 7, inter.y);
+          ctx.moveTo(inter.x - 5, inter.y + 5);
+          ctx.lineTo(inter.x + 5, inter.y - 5);
+          ctx.strokeStyle = '#ff9cb8';
+          ctx.lineWidth = 1.8;
+          ctx.stroke();
+          ctx.globalCompositeOperation = 'lighter';
+          continue;
+        }
+
         const r = (22 + inter.strength * 13) * pulse;
         const g = ctx.createRadialGradient(inter.x, inter.y, 0, inter.x, inter.y, r * 1.9);
         g.addColorStop(0, 'rgba(255, 255, 255, 0.96)');
-        g.addColorStop(0.28, U.rgba(inter.color, 0.8));
-        g.addColorStop(0.65, U.rgba(inter.colorB, 0.3));
+        g.addColorStop(0.28, U.rgba(inter.mode === 'constructive' ? '#ffe88a' : inter.color, 0.82));
+        g.addColorStop(0.65, U.rgba(inter.mode === 'constructive' ? COLOR_MAP.emerald : inter.colorB, 0.32));
         g.addColorStop(1, 'rgba(0, 0, 0, 0)');
         ctx.fillStyle = g;
         ctx.beginPath();
@@ -1020,32 +1045,61 @@
       }
 
       if (node.type === 'collector') {
+        const cancelled = Boolean(node.cancelled);
         ctx.beginPath();
         ctx.arc(0, 0, 24, 0, Math.PI * 2);
-        ctx.fillStyle = powered ? U.rgba(node.color, 0.26) : '#0c1327';
+        ctx.fillStyle = cancelled
+          ? 'rgba(26, 8, 18, 0.9)'
+          : powered
+            ? U.rgba(node.color, 0.26)
+            : '#0c1327';
         ctx.fill();
-        ctx.lineWidth = powered ? 2.8 : 1.8;
-        ctx.strokeStyle = powered ? U.rgba('#e9ffff', 0.92) : U.rgba(node.color, 0.56);
+        ctx.lineWidth = cancelled ? 2.6 : powered ? 2.8 : 1.8;
+        ctx.strokeStyle = cancelled ? COLOR_MAP.rose : powered ? U.rgba('#e9ffff', 0.92) : U.rgba(node.color, 0.56);
+        if (cancelled) ctx.setLineDash([5, 4]);
         ctx.stroke();
+        ctx.setLineDash([]);
 
         ctx.save();
-        ctx.rotate(time * (powered ? 1.1 : 0.25));
+        ctx.rotate(time * (cancelled ? -0.3 : powered ? 1.1 : 0.25));
         for (let i = 0; i < 6; i++) {
           ctx.save();
           ctx.rotate((i / 6) * Math.PI * 2);
-          this.drawCrystalShard(ctx, powered ? 22 : 16, powered ? 9 : 7, node.color, powered ? 1.4 : 0.4);
+          this.drawCrystalShard(
+            ctx,
+            cancelled ? 15 : powered ? 22 : 16,
+            powered ? 9 : 7,
+            cancelled ? '#6b223b' : node.color,
+            cancelled ? 0.2 : powered ? 1.4 : 0.4
+          );
           ctx.restore();
         }
         ctx.restore();
 
-        const cg = ctx.createRadialGradient(0, 0, 0, 0, 0, powered ? 14 : 9);
-        cg.addColorStop(0, powered ? '#ffffff' : U.rgba(node.color, 0.6));
-        cg.addColorStop(0.55, U.rgba(node.color, powered ? 0.92 : 0.35));
-        cg.addColorStop(1, U.rgba(node.color, 0));
-        ctx.fillStyle = cg;
-        ctx.beginPath();
-        ctx.arc(0, 0, powered ? 14 : 9, 0, Math.PI * 2);
-        ctx.fill();
+        if (cancelled) {
+          ctx.beginPath();
+          ctx.moveTo(-9, 0);
+          ctx.lineTo(9, 0);
+          ctx.moveTo(-6, 6);
+          ctx.lineTo(6, -6);
+          ctx.strokeStyle = '#ff9cb8';
+          ctx.lineWidth = 2.2;
+          ctx.stroke();
+
+          ctx.font = '700 9px "Cascadia Code", ui-monospace, monospace';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = 'rgba(255, 130, 168, 0.96)';
+          ctx.fillText('CANCELLED · 180°', 0, -34);
+        } else {
+          const cg = ctx.createRadialGradient(0, 0, 0, 0, 0, powered ? 14 : 9);
+          cg.addColorStop(0, powered ? '#ffffff' : U.rgba(node.color, 0.6));
+          cg.addColorStop(0.55, U.rgba(node.color, powered ? 0.92 : 0.35));
+          cg.addColorStop(1, U.rgba(node.color, 0));
+          ctx.fillStyle = cg;
+          ctx.beginPath();
+          ctx.arc(0, 0, powered ? 14 : 9, 0, Math.PI * 2);
+          ctx.fill();
+        }
       } else {
         ctx.rotate(rad);
 
@@ -1188,6 +1242,24 @@
         ctx.beginPath();
         ctx.arc(0, 0, powered ? 3.8 : 2.6, 0, Math.PI * 2);
         ctx.fill();
+
+        // Subtle phase polarity badge (+ / −) on emitters
+        if (node.type === 'emitter' && node.phase !== undefined) {
+          ctx.rotate(-rad);
+          const anti = Math.round(node.phase) % 360 === 180;
+          ctx.fillStyle = anti ? 'rgba(92, 16, 44, 0.92)' : 'rgba(10, 44, 62, 0.92)';
+          ctx.beginPath();
+          ctx.arc(0, -28, 8.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = anti ? COLOR_MAP.rose : COLOR_MAP.cyan;
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+          ctx.font = '700 11px "Cascadia Code", ui-monospace, monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = anti ? '#ffc2d6' : '#c8fbff';
+          ctx.fillText(anti ? '−' : '+', 0, -27.5);
+        }
       }
 
       ctx.restore();
@@ -1238,6 +1310,7 @@
         showGrid,
         resonanceRatio,
         waveSystem,
+        interferenceSystem,
         dragState,
       } = state;
 
@@ -1283,6 +1356,11 @@
 
       // 6. Live interferometer beams & crossing interference rings
       this.drawBeams(ctx, beamSegments, interferences, time);
+
+      // 6b. Opposing dual-wave interference channels & cancellation nodes
+      if (interferenceSystem) {
+        interferenceSystem.render(ctx, time, waveSystem ? waveSystem.speedMultiplier : 1.0);
+      }
 
       // 7. Strategic barriers (stone walls & damping crystal shields)
       this.drawBarriers(ctx, chamber.barriers, hoverBarrierId, time);
