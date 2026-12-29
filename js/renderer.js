@@ -860,7 +860,7 @@
         ctx.strokeStyle = U.rgba(seg.color, 0.54);
         ctx.stroke();
 
-        // Dual counter-phased standing-wave glowing lines
+        // Dual counter-phased standing-wave glowing lines (with jittered interference noise when disturbed!)
         const steps = Math.max(12, Math.floor(len / 9));
         for (let r = 0; r < 2; r++) {
           ctx.beginPath();
@@ -868,18 +868,25 @@
           for (let i = 0; i <= steps; i++) {
             const u = i / steps;
             const env = Math.sin(u * Math.PI);
-            const wave =
+            const baseWave =
               Math.sin(u * len * 0.095 - time * 8.8 + seg.phase + r * 1.4) *
               (seg.power > 1.2 ? 5.4 : 3.2) *
-              dir *
-              Math.min(1, env * 2.2);
+              dir;
+            const noise = seg.disturbed
+              ? Math.sin(u * 42 + time * 26 + r * 2.3) * 4.5
+              : 0;
+            const wave = (baseWave + noise) * Math.min(1, env * 2.2);
             const px = seg.x1 + dx * u + nx * wave;
             const py = seg.y1 + dy * u + ny * wave;
             if (i === 0) ctx.moveTo(px, py);
             else ctx.lineTo(px, py);
           }
           ctx.lineWidth = r === 0 ? (seg.power > 1.2 ? 2.5 : 1.75) : 1.1;
-          ctx.strokeStyle = r === 0 ? U.rgba(seg.color, 0.78) : U.rgba('#e8ffff', 0.45);
+          ctx.strokeStyle = seg.disturbed
+            ? U.rgba(r === 0 ? '#ff44cc' : '#ffb8e8', 0.85)
+            : r === 0
+              ? U.rgba(seg.color, 0.78)
+              : U.rgba('#e8ffff', 0.45);
           ctx.stroke();
         }
 
@@ -1454,6 +1461,7 @@
         waveSystem,
         interferenceSystem,
         rippleSystem,
+        shardSystem,
         dragState,
       } = state;
 
@@ -1508,6 +1516,11 @@
       // 6c. Destructive fault ripples traveling toward targets
       if (rippleSystem) {
         rippleSystem.render(ctx, time);
+      }
+
+      // 6d. Dangerous Resonant Crystal Shards & disturbance zones
+      if (shardSystem) {
+        shardSystem.render(ctx, time, beamSegments);
       }
 
       // 7. Strategic barriers (stone walls, dampeners, & color-coded dynamic gates)

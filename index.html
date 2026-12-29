@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Geode Interferometer — Phase X: Barrier Timing</title>
+  <title>Geode Interferometer — Phase XI: Resonant Crystal Shards</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -14,7 +14,7 @@
         <span class="brand-gem" aria-hidden="true"></span>
         <div>
           <h1 class="brand-title">Geode Interferometer</h1>
-          <p class="brand-subtitle">Phase X · <span id="chamber-name">Resonance Entry</span></p>
+          <p class="brand-subtitle">Phase XI · <span id="chamber-name">Resonance Entry</span></p>
         </div>
       </div>
 
@@ -27,6 +27,7 @@
         <button class="hud-btn chamber-btn" data-chamber="5" title="Chamber VI: Ripple Breach (Destructive Ripples)">VI</button>
         <button class="hud-btn chamber-btn" data-chamber="6" title="Chamber VII: Chromatic Gate (Color Barriers)">VII</button>
         <button class="hud-btn chamber-btn" data-chamber="7" title="Chamber VIII: Chrono Prism (Barrier Timing)">VIII</button>
+        <button class="hud-btn chamber-btn" data-chamber="8" title="Chamber IX: Shard Storm (Resonant Crystal Shards)">IX</button>
       </div>
 
       <section class="metrics-strip" aria-label="Arena telemetry">
@@ -53,6 +54,10 @@
         <div class="metric-chip">
           <span class="metric-label">Ripples</span>
           <span class="metric-value metric-rose" id="metric-ripples">0</span>
+        </div>
+        <div class="metric-chip">
+          <span class="metric-label">Hazards</span>
+          <span class="metric-value metric-rose" id="metric-hazards">0</span>
         </div>
         <div class="metric-chip">
           <span class="metric-label">Moves</span>
@@ -97,6 +102,7 @@
             <li><span class="swatch swatch-boost"></span>In-Phase Boost (⊕)</li>
             <li><span class="swatch swatch-cancel"></span>Anti-Phase Cancel (⊘)</li>
             <li><span class="swatch swatch-ripple"></span>Destructive Ripple</li>
+            <li><span class="swatch swatch-hazard"></span>Resonant Shard</li>
             <li><span class="swatch swatch-socket"></span>Crystal Node</li>
           </ul>
         </div>
@@ -221,6 +227,7 @@
   <script src="js/interference.js"></script>
   <script src="js/ripples.js"></script>
   <script src="js/barriers.js"></script>
+  <script src="js/shards.js"></script>
   <script src="js/renderer.js"></script>
   <script src="js/game.js"></script>
 </body>

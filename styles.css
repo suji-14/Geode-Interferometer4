@@ -334,6 +334,12 @@ body {
   box-shadow: 0 0 8px rgba(255, 59, 107, 0.8);
 }
 
+.swatch-hazard {
+  background: linear-gradient(135deg, #ff44cc, #ff2a5f);
+  clip-path: polygon(50% 0%, 82% 24%, 100% 62%, 65% 100%, 24% 85%, 0% 42%);
+  box-shadow: 0 0 8px rgba(255, 68, 204, 0.85);
+}
+
 .inspector-panel {
   flex: 1;
   min-height: 0;

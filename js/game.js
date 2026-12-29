@@ -15,6 +15,7 @@
   const interferenceSystem = new InterferenceSystem();
   const rippleSystem = new RippleSystem();
   const barrierSystem = new BarrierSystem();
+  const shardSystem = new ShardSystem();
   const audio = new CrystalAudio();
 
   // Layout & HUD elements
@@ -26,6 +27,7 @@
   const elSplittersCount = document.getElementById('metric-splitters');
   const elCancelCount = document.getElementById('metric-cancel');
   const elRipplesCount = document.getElementById('metric-ripples');
+  const elHazardsCount = document.getElementById('metric-hazards');
   const elMovesCount = document.getElementById('metric-moves');
   const elWavesCount = document.getElementById('metric-waves');
   const elLinks = document.getElementById('metric-links');
@@ -82,6 +84,7 @@
     selectedId: null,
     hoverId: null,
     hoverBarrierId: null,
+    hoverHazardId: null,
     hoverChannelId: null,
     hoverSocketIdx: -1,
     beamSegments: [],
@@ -97,6 +100,7 @@
     interferenceSystem,
     rippleSystem,
     barrierSystem,
+    shardSystem,
     dragState: {
       active: false,
       pending: false,
@@ -135,6 +139,7 @@
     state.selectedId = null;
     state.hoverId = null;
     state.hoverBarrierId = null;
+    state.hoverHazardId = null;
     state.hoverChannelId = null;
     state.hoverSocketIdx = -1;
     state.moves = 0;
@@ -150,6 +155,7 @@
     interferenceSystem.initChamber(state.chamber);
     rippleSystem.initChamber(state.chamber);
     barrierSystem.initChamber(state.chamber);
+    shardSystem.initChamber(state.chamber);
 
     elChamberName.textContent = state.chamber.name;
     document.querySelectorAll('.chamber-btn').forEach((btn) => {
@@ -419,6 +425,10 @@
     }
 
     // 3. Strategic Barriers (stone walls, dampeners, & color-coded dynamic gates)
+    const hs = shardSystem.hitTest(wx, wy);
+    if (hs) {
+      return { type: 'hazardShard', shard: hs };
+    }
     for (const b of barrierSystem.barriers) {
       if (!barrierSystem.doesBlock(b)) continue;
       const t = U.rayBarrierIntersect(ox, oy, dx, dy, b, 4);
@@ -430,7 +440,18 @@
       }
     }
 
-    // 4. Crystal nodes
+    // 4. Dangerous Resonant Crystal Shards
+    let hitShard = null;
+    const shardHit = shardSystem.rayIntersectCore(ox, oy, dx, dy, 6);
+    if (shardHit && shardHit.t < bestT) {
+      bestT = shardHit.t;
+      hitType = 'hazardShard';
+      hitKind = 'hazardShard';
+      hitNode = null;
+      hitShard = shardHit.shard;
+    }
+
+    // 5. Crystal nodes
     for (const node of state.nodes) {
       if (node.id === ignoreId) continue;
       const t = U.rayCircleIntersect(ox, oy, dx, dy, node.x, node.y, NODE_BEAM_RADIUS, 6);
@@ -439,6 +460,7 @@
         hitType = 'node';
         hitKind = node.type;
         hitNode = node;
+        hitShard = null;
       }
     }
 
@@ -449,6 +471,7 @@
       hitType,
       hitKind,
       hitNode,
+      hitShard,
     };
   }
 
@@ -463,6 +486,7 @@
       n.incomingPhases = [];
       n.cancelled = false;
     }
+    shardSystem.resetFrame();
 
     const queue = [];
     for (const n of state.nodes) {
@@ -510,6 +534,34 @@
         fromSplitter: Boolean(ray.fromSplitter),
         sourceNodeId: ray.sourceNodeId,
       });
+
+      if (hit.hitType === 'hazardShard' && hit.hitShard) {
+        const hs = hit.hitShard;
+        hs.hitCount += 1;
+        if (hs.hitCount >= 2) {
+          hs.stabilized = true;
+        } else if (ray.depth < MAX_BOUNCES) {
+          // Dangerous shard scrambles phase (+180°) and deflects the wave off-course!
+          const key = `${hs.id}|${Math.round(ray.angle)}|${ray.phaseDeg}`;
+          if (!seenNodeAngle.has(key)) {
+            seenNodeAngle.add(key);
+            queue.push({
+              ox: hs.x,
+              oy: hs.y,
+              angle: ray.angle + hs.deflectDeg,
+              phaseDeg: (ray.phaseDeg + hs.phaseShift) % 360,
+              color: '#ff44cc',
+              power: Math.max(0.75, ray.power * 0.85),
+              ignoreId: hs.id,
+              depth: ray.depth + 1,
+              phase: ray.phase + 1.9,
+              fromSplitter: false,
+              sourceNodeId: hs.id,
+            });
+          }
+        }
+        continue;
+      }
 
       if (hit.hitType === 'node' && hit.hitNode) {
         const target = hit.hitNode;
@@ -637,6 +689,7 @@
 
     state.beamSegments = segments;
     state.interferences = interferences;
+    shardSystem.evaluateBeamDisturbance(segments);
     waveSystem.syncWithBeams(state.nodes, segments);
     interferenceSystem.syncWithNodes(state.nodes);
 
@@ -692,12 +745,14 @@
     const totalSplitters = state.nodes.filter((n) => n.type === 'splitter').length;
     const openSockets = state.sockets.filter((s) => !s.occupiedBy).length;
     const bStats = barrierSystem.getStats();
+    const sStats = shardSystem.getStats();
     elNodesCount.textContent = `${state.nodes.length} (+${openSockets})`;
     elBarriersCount.textContent = bStats.colorCount > 0 ? `${bStats.openCount}/${bStats.total}` : String(bStats.total);
     elShiftTimer.textContent = bStats.nextShift !== null ? `${bStats.nextShift.toFixed(1)}s` : '—';
     elSplittersCount.textContent = `${activeSplitters}/${totalSplitters}`;
     elCancelCount.textContent = String(interStats.destructive);
     elRipplesCount.textContent = rippleStats.hasRipples ? `${rippleStats.active}/${rippleStats.cancelled}` : '0';
+    elHazardsCount.textContent = sStats.total > 0 ? `${sStats.active}/${sStats.total}` : '0';
     elMovesCount.textContent = String(state.moves);
     elWavesCount.textContent = String(waveStats.totalEntities);
     elLinks.textContent = `${state.connectedCollectors} / ${state.totalCollectors}`;
@@ -766,6 +821,23 @@
         elInspectorMeta.textContent = `ROLE: ${node.type.toUpperCase()} · ${deg}°`;
       }
       return;
+    }
+
+    if (state.hoverHazardId) {
+      const hs = shardSystem.shards.find((x) => x.id === state.hoverHazardId);
+      if (hs) {
+        elInspectorCard.classList.add('active');
+        elInspectorDot.style.background = hs.stabilized ? '#7ee8ff' : '#ff44cc';
+        elInspectorDot.style.color = elInspectorDot.style.background;
+        elInspectorTitle.textContent = hs.label;
+        elInspectorHint.textContent = hs.stabilized
+          ? 'Stabilized by 2+ converged beams — interference aura neutralized.'
+          : `Dangerous crystal shard! Scrambles wave phase (+${hs.phaseShift}°) & deflects beams ${hs.deflectDeg > 0 ? '+' : ''}${hs.deflectDeg}°. Route around or hit with 2 beams to stabilize.`;
+        elInspectorMeta.textContent = hs.stabilized
+          ? 'STATUS: STABILIZED'
+          : `HAZARD · AURA ${hs.auraRadius}px · HITS ${hs.hitCount}/2`;
+        return;
+      }
     }
 
     if (state.hoverBarrierId) {
@@ -946,6 +1018,10 @@
         return { type: 'socket', index: i };
       }
     }
+    const hs = shardSystem.hitTest(wx, wy);
+    if (hs) {
+      return { type: 'hazardShard', shard: hs };
+    }
     for (const b of barrierSystem.barriers) {
       const d = U.pointToSegmentDistance(wx, wy, b.x1, b.y1, b.x2, b.y2);
       if (d <= (b.thickness || 24) * 0.5 + 8) {
@@ -986,6 +1062,7 @@
     state.hoverId = hit && hit.type === 'node' ? hit.node.id : null;
     state.hoverSocketIdx = hit && hit.type === 'socket' ? hit.index : -1;
     state.hoverBarrierId = hit && hit.type === 'barrier' ? hit.barrier.id : null;
+    state.hoverHazardId = hit && hit.type === 'hazardShard' ? hit.shard.id : null;
     if (!hit && state.showChannels) {
       const ch = waveSystem.hitTestChannel(pt.x, pt.y, 16);
       state.hoverChannelId = ch ? ch.id : null;

@@ -1,6 +1,13 @@
-# Geode Interferometer — Phase X: Barrier Timing
+# Geode Interferometer — Phase XI: Resonant Crystal Shards
 
 A 2D strategy/puzzle game environment built with **HTML5 Canvas**, **CSS3**, and vanilla **JavaScript** (zero build tools or external dependencies).
+
+## Phase XI Highlights (Dangerous Resonant Crystal Shards)
+- **Dedicated `ShardSystem` Engine** (`js/shards.js`): Adds unstable **Resonant Crystal Shards** inside the playing area with rotating interference auras (`auraRadius`).
+- **Wave Pattern Disturbance**: Beams striking an active shard are deflected off-course (`±32°`) and phase-scrambled (`+180°`), while beams passing through its interference aura exhibit crackling magenta phase noise.
+- **Tactical Counter-Play**: Route your Wave Splitters around the interference zones using the surrounding Crystal Nodes, or converge **2+ simultaneous beams** onto a shard to **stabilize** it (`STABILIZED`).
+- **Chamber IX — *Shard Storm***: Features 3 dangerous Resonant Crystal Shards blocking the direct North, South, and Center wave lanes.
+- **HUD & Legend**: Added top-bar **`Hazards`** metric (`active/total`), Chamber **`IX`** tab, **`Resonant Shard`** legend swatch, and live Target Readout details on hover.
 
 ## Phase X Highlights (Regular-Interval Barrier Timing)
 - **Synchronized Regular-Interval Switching**: Color-coded barriers switch cleanly at regular intervals (`3.0s` default) through **Red (`BLOCKED`) → Amber (`WARNING`) → Cyan (`OPEN`) → Red (`BLOCKED`)**, giving players a predictable rhythm to adjust their **Wave Splitters** (`Q/E`, `F`, `Drag`, or `WASD`).
