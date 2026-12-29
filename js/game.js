@@ -47,6 +47,10 @@
   const elBtnControls = document.getElementById('btn-controls');
   const elControlsModal = document.getElementById('controls-modal');
   const elBtnCloseControls = document.getElementById('btn-close-controls');
+  const elBtnMenu = document.getElementById('btn-menu');
+  const elMainMenu = document.getElementById('main-menu');
+  const elBtnCloseMenu = document.getElementById('btn-close-menu');
+  const elBtnBannerMenu = document.getElementById('btn-banner-menu');
   const elBtnAudio = document.getElementById('btn-audio');
   const elBtnNext = document.getElementById('btn-next-chamber');
   const elBtnRetry = document.getElementById('btn-retry-chamber');
@@ -187,7 +191,7 @@
     if (elHarmonyKicker) elHarmonyKicker.textContent = 'Victory!';
     elHarmonyTitle.textContent = `${state.chamber.name} Cleared`;
     if (elHarmonySub) elHarmonySub.textContent = reason;
-    elBtnNext.textContent = state.chamberIndex < CHAMBERS.length - 1 ? 'Next Chamber →' : 'Replay Level 1';
+    elBtnNext.textContent = state.chamberIndex < CHAMBERS.length - 1 ? 'Next Level →' : 'Replay Level 1';
     syncHud();
   }
 
@@ -427,6 +431,13 @@
     const show = forceState !== undefined ? forceState : elControlsModal.classList.contains('hidden');
     elControlsModal.classList.toggle('hidden', !show);
     elBtnControls.classList.toggle('active', show);
+  }
+
+  function toggleMainMenu(forceState) {
+    if (!elMainMenu) return;
+    const show = forceState !== undefined ? forceState : elMainMenu.classList.contains('hidden');
+    elMainMenu.classList.toggle('hidden', !show);
+    if (elBtnMenu) elBtnMenu.classList.toggle('active', show);
   }
 
   function cycleSelectedSplitter(dir = 1) {
@@ -774,7 +785,7 @@
           audio.playChamberHarmonized();
           elHarmonyTitle.textContent = `${state.chamber.name} Harmonized`;
           elHarmonyBanner.classList.remove('hidden');
-          elBtnNext.textContent = state.chamberIndex < CHAMBERS.length - 1 ? 'Next Chamber →' : 'Replay Chamber I';
+          elBtnNext.textContent = state.chamberIndex < CHAMBERS.length - 1 ? 'Next Level →' : 'Replay Level 1';
         } else if (newlyLocked && !state.bannerDismissed) {
           elHarmonyBanner.classList.remove('hidden');
         }
@@ -1427,6 +1438,20 @@
   });
   elBtnNext.addEventListener('click', () => loadChamber((state.chamberIndex + 1) % CHAMBERS.length));
   if (elBtnRetry) elBtnRetry.addEventListener('click', () => loadChamber(state.chamberIndex));
+  if (elBtnBannerMenu) elBtnBannerMenu.addEventListener('click', () => toggleMainMenu(true));
+  if (elBtnMenu) elBtnMenu.addEventListener('click', () => toggleMainMenu());
+  if (elBtnCloseMenu) elBtnCloseMenu.addEventListener('click', () => toggleMainMenu(false));
+  if (elMainMenu) {
+    elMainMenu.addEventListener('click', (evt) => {
+      if (evt.target === elMainMenu) toggleMainMenu(false);
+    });
+  }
+  document.querySelectorAll('[data-menu-chamber]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      loadChamber(Number(btn.dataset.menuChamber));
+      toggleMainMenu(false);
+    });
+  });
   elBtnDismiss.addEventListener('click', () => {
     state.bannerDismissed = true;
     elHarmonyBanner.classList.add('hidden');

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Geode Interferometer — Phase XVIII: Win &amp; Lose Conditions</title>
+  <title>Geode Interferometer — Phase XIX: Restart &amp; Level Navigation</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -14,7 +14,7 @@
         <span class="brand-gem" aria-hidden="true"></span>
         <div>
           <h1 class="brand-title">Geode Interferometer</h1>
-          <p class="brand-subtitle">Phase XVIII · <span id="chamber-name">Level 1 · Split &amp; Cancel</span></p>
+          <p class="brand-subtitle">Phase XIX · <span id="chamber-name">Level 1 · Split &amp; Cancel</span></p>
         </div>
       </div>
 
@@ -123,8 +123,9 @@
               <strong id="harmony-title">Chamber Harmonized</strong>
               <span class="harmony-sub" id="harmony-sub"></span>
               <div class="harmony-actions">
-                <button class="hud-btn primary-btn" id="btn-next-chamber">Next Chamber →</button>
-                <button class="hud-btn" id="btn-retry-chamber">Retry</button>
+                <button class="hud-btn primary-btn" id="btn-next-chamber">Next Level →</button>
+                <button class="hud-btn" id="btn-retry-chamber">Restart</button>
+                <button class="hud-btn" id="btn-banner-menu">Main Menu</button>
                 <button class="hud-btn" id="btn-dismiss-banner">Stay</button>
               </div>
             </div>
@@ -190,8 +191,11 @@
       <span class="dock-divider" aria-hidden="true"></span>
 
       <div class="tool-group">
-        <button class="hud-btn" id="btn-reset" title="Reset current chamber (R)">
-          Reset
+        <button class="hud-btn" id="btn-reset" title="Restart current level (R)">
+          Restart
+        </button>
+        <button class="hud-btn" id="btn-menu" title="Open Main Menu">
+          Menu
         </button>
         <button class="hud-btn" id="btn-controls" title="View all mouse & keyboard controls (H)">
           Controls
@@ -201,6 +205,29 @@
         </button>
       </div>
     </footer>
+
+    <!-- Main Menu Overlay -->
+    <div id="main-menu" class="controls-modal hidden" role="dialog" aria-modal="true" aria-labelledby="menu-title">
+      <div class="controls-card menu-card">
+        <div class="controls-header">
+          <div>
+            <span class="harmony-kicker">Geode Interferometer</span>
+            <h2 id="menu-title">Main Menu · Select Level</h2>
+          </div>
+          <button class="hud-btn" id="btn-close-menu" title="Resume">✕</button>
+        </div>
+        <div class="menu-levels">
+          <button class="menu-level-btn" data-menu-chamber="0">
+            <strong>Level 1 · Split &amp; Cancel</strong>
+            <span>Beginner · 2 Wave Splitters · Simple Channels · No Shards</span>
+          </button>
+          <button class="menu-level-btn" data-menu-chamber="1">
+            <strong>Level 2 · Harmonic Labyrinth</strong>
+            <span>Advanced · 4 Wave Splitters · 10 Channels · Moving Hazards</span>
+          </button>
+        </div>
+      </div>
+    </div>
 
     <!-- Player Controls Quick-Reference Overlay -->
     <div id="controls-modal" class="controls-modal hidden" role="dialog" aria-modal="true" aria-labelledby="controls-title">

@@ -640,6 +640,47 @@ kbd {
   }
 }
 
+.menu-card {
+  width: min(520px, 100%);
+}
+
+.menu-levels {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.menu-level-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(110, 210, 255, 0.25);
+  background: rgba(16, 26, 54, 0.72);
+  color: var(--text-main);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.1s ease;
+}
+
+.menu-level-btn:hover {
+  border-color: var(--cyan);
+  background: rgba(24, 42, 82, 0.9);
+  transform: translateY(-1px);
+}
+
+.menu-level-btn strong {
+  font-size: 0.9rem;
+  color: var(--cyan);
+}
+
+.menu-level-btn span {
+  font-size: 0.73rem;
+  color: var(--text-muted);
+}
+
 .chamber-btn {
   min-width: 32px;
   justify-content: center;

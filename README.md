@@ -1,6 +1,11 @@
-# Geode Interferometer — Phase XVIII: Win & Lose Conditions
+# Geode Interferometer — Phase XIX: Restart & Level Navigation
 
 A 2D strategy/puzzle game environment built with **HTML5 Canvas**, **CSS3**, and vanilla **JavaScript** (zero build tools or external dependencies).
+
+## Phase XIX Highlights (Restart & Level Navigation)
+- **Restart Button**: **`Restart`** button in the bottom dock (`R`) and outcome banner to immediately restart the current level.
+- **Main Menu**: **`Menu`** button and post-level **`Main Menu`** button opening a level selection overlay for **Level 1** and **Level 2**.
+- **Next Level**: **`Next Level →`** button appears upon completing Level 1 (and subsequent levels) to advance directly to the next level.
 
 ## Phase XVIII Highlights (Win & Lose Conditions)
 - **Win Condition**: Displays a **Victory!** banner when all required destructive ripples are cancelled (`requiredCancelled`) or all target geodes are harmonized, with **`Next Chamber →`** and **`Retry`** actions.
