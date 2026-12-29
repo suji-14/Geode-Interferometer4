@@ -1,6 +1,16 @@
-# Geode Interferometer — Phase III: Energy Wave System
+# Geode Interferometer — Phase IV: Wave Splitters
 
 A 2D strategy/puzzle game environment built with **HTML5 Canvas**, **CSS3**, and vanilla **JavaScript** (zero build tools or external dependencies).
+
+## Phase IV Highlights (Wave Splitters)
+- **Special Dual-Path Wave Splitters**: Divide incoming energy waves into two distinct, color-coded outgoing paths (**Path A** cyan harmonic, **Path B** violet harmonic).
+- **3 Switchable Split Patterns (`F` or `Split` button)**:
+  - **V-Fork (±45°)** — 90° diverging pair.
+  - **T-Split (±90°)** — 180° orthogonal split ideal for routing around central barriers.
+  - **Wide Y (±60°)** — 120° wide-angle split.
+- **Placeable Wave Splitters (`4` / `Splitter` mode)**: Mount new dual-path Wave Splitters onto any empty rune socket using available shards (reclaimable anytime with `3` / `Reclaim`).
+- **Chamber IV — Prism Fork**: Dedicated showcase featuring a `1 → 2 → 4` wave-splitting cascade (orthogonal `T-Splitter` feeding dual `V-Fork` splitters around central basalt and dampener barriers).
+- **Live Splitter Feedback**: Rotating harmonic prism ring, bifurcation flash core, dual directional chevrons, split-angle arc, and diverging spark bursts when wave pulses enter a splitter.
 
 ## Phase III Highlights (Wave System)
 - **Dedicated WaveSystem Engine** (`js/waves.js`): Simulates harmonic wave packets and moving light particles tightly bounded inside each narrow carved wave channel (`W1`–`W12`).
@@ -35,7 +45,8 @@ A 2D strategy/puzzle game environment built with **HTML5 Canvas**, **CSS3**, and
 - **Click** a crystal: Rotate +45°
 - **Right-Click** / **Shift + Click** / **Mouse Wheel**: Rotate −45° / fine tune
 - **Q / E** or **Left / Right Arrows**: Rotate selected/hovered crystal
-- **1 / 2 / 3**: Switch mode (`Rotate` / `Place Prism` / `Reclaim`)
+- **1 / 2 / 3 / 4**: Switch mode (`Rotate` / `Place Prism` / `Reclaim` / `Place Splitter`)
+- **F**: Cycle selected Wave Splitter mode (`V-Fork ±45°` / `T-Split ±90°` / `Wide Y ±60°`)
 - **G**: Toggle tactical alignment grid
 - **C**: Toggle wave channel highlights
 - **L**: Toggle side legend panel

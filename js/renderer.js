@@ -860,7 +860,8 @@
         if (s.occupiedBy) continue;
         const hovered = i === hoverSocketIdx;
         const pulse = 0.55 + 0.45 * Math.sin(time * 3 + i);
-        const activePlace = mode === 'place';
+        const activePlace = mode === 'place' || mode === 'placeSplitter';
+        const socketColor = mode === 'placeSplitter' ? COLOR_MAP.violet : COLOR_MAP.cyan;
 
         ctx.save();
         ctx.translate(s.x, s.y);
@@ -868,7 +869,7 @@
         ctx.beginPath();
         ctx.arc(0, 0, hovered ? 24 : 20, 0, Math.PI * 2);
         ctx.fillStyle = activePlace
-          ? U.rgba(COLOR_MAP.cyan, hovered ? 0.24 : 0.09 * pulse)
+          ? U.rgba(socketColor, hovered ? 0.26 : 0.1 * pulse)
           : 'rgba(10, 18, 36, 0.48)';
         ctx.fill();
 
@@ -876,21 +877,34 @@
         ctx.arc(0, 0, 19, 0, Math.PI * 2);
         ctx.setLineDash([4, 4]);
         ctx.strokeStyle = activePlace
-          ? U.rgba(COLOR_MAP.cyan, hovered ? 0.96 : 0.48 + 0.24 * pulse)
+          ? U.rgba(socketColor, hovered ? 0.98 : 0.5 + 0.24 * pulse)
           : U.rgba('#8ccbff', hovered ? 0.62 : 0.26);
-        ctx.lineWidth = hovered ? 2 : 1.25;
+        ctx.lineWidth = hovered ? 2.1 : 1.25;
         ctx.stroke();
         ctx.setLineDash([]);
 
-        ctx.beginPath();
-        ctx.moveTo(0, -6);
-        ctx.lineTo(6, 0);
-        ctx.lineTo(0, 6);
-        ctx.lineTo(-6, 0);
-        ctx.closePath();
-        ctx.strokeStyle = activePlace ? U.rgba('#c8ffff', hovered ? 0.96 : 0.58) : 'rgba(155, 200, 255, 0.36)';
-        ctx.lineWidth = 1.2;
-        ctx.stroke();
+        if (mode === 'placeSplitter') {
+          // Tiny Y-fork preview glyph inside empty socket
+          ctx.beginPath();
+          ctx.moveTo(-7, 0);
+          ctx.lineTo(0, 0);
+          ctx.lineTo(6, -6);
+          ctx.moveTo(0, 0);
+          ctx.lineTo(6, 6);
+          ctx.strokeStyle = U.rgba('#f0d8ff', hovered ? 0.98 : 0.68);
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+        } else {
+          ctx.beginPath();
+          ctx.moveTo(0, -6);
+          ctx.lineTo(6, 0);
+          ctx.lineTo(0, 6);
+          ctx.lineTo(-6, 0);
+          ctx.closePath();
+          ctx.strokeStyle = activePlace ? U.rgba('#c8ffff', hovered ? 0.96 : 0.58) : 'rgba(155, 200, 255, 0.36)';
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+        }
 
         ctx.restore();
       }
@@ -969,40 +983,96 @@
         ctx.stroke();
 
         // Subtle outgoing aim chevron indicator on the pedestal rim
-        const drawChevron = (ang) => {
+        const drawChevron = (ang, chevColor) => {
           ctx.save();
           ctx.rotate(ang);
           ctx.beginPath();
-          ctx.moveTo(31, -4);
-          ctx.lineTo(35, 0);
-          ctx.lineTo(31, 4);
-          ctx.strokeStyle = U.rgba(node.color, powered ? 0.85 : 0.45);
-          ctx.lineWidth = 1.6;
+          ctx.moveTo(31, -4.5);
+          ctx.lineTo(36, 0);
+          ctx.lineTo(31, 4.5);
+          ctx.strokeStyle = U.rgba(chevColor || node.color, powered ? 0.92 : 0.5);
+          ctx.lineWidth = 1.8;
           ctx.stroke();
           ctx.restore();
         };
 
         if (node.type === 'splitter') {
-          drawChevron(-Math.PI / 4);
-          drawChevron(Math.PI / 4);
+          const splitCfg = U.getSplitConfig(node.splitMode);
+          const spreadRad = U.degToRad(splitCfg.spread);
+          const colA = COLOR_MAP.cyan;
+          const colB = COLOR_MAP.violet;
+
+          // Subtle rotating harmonic prism ring when splitting an active wave
           ctx.save();
-          ctx.rotate(-Math.PI / 4);
-          this.drawCrystalShard(ctx, 25, 12, node.color, powered ? 1.35 : 0.55);
-          ctx.restore();
-          ctx.save();
-          ctx.rotate(Math.PI / 4);
-          this.drawCrystalShard(ctx, 25, 12, node.color, powered ? 1.35 : 0.55);
-          ctx.restore();
+          ctx.rotate(time * (powered ? 1.8 : 0.4));
           ctx.beginPath();
-          ctx.moveTo(11, 0);
-          ctx.lineTo(0, -10);
-          ctx.lineTo(-11, 0);
-          ctx.lineTo(0, 10);
+          ctx.arc(0, 0, 22, 0, Math.PI * 2);
+          ctx.strokeStyle = U.rgba(powered ? '#e8c4ff' : node.color, powered ? 0.62 : 0.26);
+          ctx.lineWidth = 1.3;
+          ctx.setLineDash([5, 6]);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.restore();
+
+          // Etched split-angle arc between the two outgoing branches on hover/selection
+          if (isSelected || isHovered || powered) {
+            ctx.beginPath();
+            ctx.arc(0, 0, 30, -spreadRad, spreadRad);
+            ctx.strokeStyle = U.rgba('#ffffff', isSelected || isHovered ? 0.55 : 0.18);
+            ctx.lineWidth = 1.2;
+            ctx.stroke();
+          }
+
+          // Twin diverging prism output arms colored by divided branch (Path A cyan, Path B violet)
+          drawChevron(-spreadRad, colA);
+          drawChevron(spreadRad, colB);
+
+          ctx.save();
+          ctx.rotate(-spreadRad);
+          this.drawCrystalShard(ctx, 27, 12, colA, powered ? 1.45 : 0.65);
+          ctx.restore();
+          ctx.save();
+          ctx.rotate(spreadRad);
+          this.drawCrystalShard(ctx, 27, 12, colB, powered ? 1.45 : 0.65);
+          ctx.restore();
+
+          // Central bifurcation flash core when energized
+          if (powered) {
+            ctx.save();
+            ctx.globalCompositeOperation = 'lighter';
+            const bf = ctx.createRadialGradient(0, 0, 0, 0, 0, 18);
+            bf.addColorStop(0, 'rgba(255, 255, 255, 0.92)');
+            bf.addColorStop(0.45, U.rgba('#d88fff', 0.65));
+            bf.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            ctx.fillStyle = bf;
+            ctx.beginPath();
+            ctx.arc(0, 0, 18, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+
+          // Central faceted diamond prism capstone
+          ctx.beginPath();
+          ctx.moveTo(12, 0);
+          ctx.lineTo(0, -10.5);
+          ctx.lineTo(-12, 0);
+          ctx.lineTo(0, 10.5);
           ctx.closePath();
-          ctx.fillStyle = U.mixHex(node.color, '#ffffff', powered ? 0.55 : 0.25);
+          ctx.fillStyle = U.mixHex(node.color, '#ffffff', powered ? 0.6 : 0.28);
           ctx.fill();
-          ctx.strokeStyle = 'rgba(255,255,255,0.68)';
-          ctx.lineWidth = 1.1;
+          ctx.strokeStyle = 'rgba(255,255,255,0.78)';
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+
+          // Internal Y-split groove glyph
+          ctx.beginPath();
+          ctx.moveTo(-6, 0);
+          ctx.lineTo(0, 0);
+          ctx.lineTo(Math.cos(-spreadRad) * 7, Math.sin(-spreadRad) * 7);
+          ctx.moveTo(0, 0);
+          ctx.lineTo(Math.cos(spreadRad) * 7, Math.sin(spreadRad) * 7);
+          ctx.strokeStyle = 'rgba(18, 12, 38, 0.72)';
+          ctx.lineWidth = 1.8;
           ctx.stroke();
         } else if (node.type === 'emitter') {
           drawChevron(0);

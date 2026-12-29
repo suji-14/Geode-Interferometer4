@@ -477,6 +477,18 @@ kbd {
   box-shadow: 0 0 18px rgba(56, 246, 255, 0.34);
 }
 
+.splitter-mode-btn.active {
+  color: #f6eaff;
+  background: linear-gradient(135deg, rgba(110, 44, 168, 0.88), rgba(52, 82, 165, 0.82));
+  border-color: rgba(202, 132, 255, 0.82);
+  box-shadow: 0 0 14px rgba(188, 114, 255, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+.hud-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
 .chamber-btn {
   min-width: 32px;
   justify-content: center;

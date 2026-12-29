@@ -213,6 +213,25 @@
     return inside;
   }
 
+  /**
+   * Return dual diverging output angles and harmonic branch colors for a wave splitter.
+   */
+  const SPLIT_MODES = {
+    fork90: { id: 'fork90', label: 'V-Fork', spread: 45, totalDeg: 90 },
+    tSplit: { id: 'tSplit', label: 'T-Split', spread: 90, totalDeg: 180 },
+    wide120: { id: 'wide120', label: 'Wide Y', spread: 60, totalDeg: 120 },
+  };
+  const SPLIT_MODE_ORDER = ['fork90', 'tSplit', 'wide120'];
+
+  function getSplitConfig(mode) {
+    return SPLIT_MODES[mode] || SPLIT_MODES.fork90;
+  }
+
+  function nextSplitMode(mode) {
+    const idx = SPLIT_MODE_ORDER.indexOf(mode || 'fork90');
+    return SPLIT_MODE_ORDER[(idx + 1) % SPLIT_MODE_ORDER.length];
+  }
+
   global.GeodeUtils = {
     mulberry32,
     clamp,
@@ -232,5 +251,9 @@
     segmentSegmentIntersect,
     quadPoint,
     pointInPolygon,
+    SPLIT_MODES,
+    SPLIT_MODE_ORDER,
+    getSplitConfig,
+    nextSplitMode,
   };
 })(window);

@@ -224,7 +224,16 @@
         pulse.t += pulse.speed * boost * scaledDt;
         if (pulse.t >= 1.05) {
           if (onArrival && (pulse.isBurst || cs.energized)) {
-            onArrival(cs.p2.x, cs.p2.y, cs.color, pulse.isBurst ? 7 : 3);
+            const destNode = nodes.find((n) => U.dist(n.x, n.y, cs.p2.x, cs.p2.y) < 20);
+            if (destNode && destNode.type === 'splitter') {
+              const splitCfg = U.getSplitConfig(destNode.splitMode);
+              const radA = U.degToRad(destNode.angle - splitCfg.spread);
+              const radB = U.degToRad(destNode.angle + splitCfg.spread);
+              onArrival(cs.p2.x + Math.cos(radA) * 18, cs.p2.y + Math.sin(radA) * 18, '#38f6ff', pulse.isBurst ? 6 : 2);
+              onArrival(cs.p2.x + Math.cos(radB) * 18, cs.p2.y + Math.sin(radB) * 18, '#bc72ff', pulse.isBurst ? 6 : 2);
+            } else {
+              onArrival(cs.p2.x, cs.p2.y, cs.color, pulse.isBurst ? 7 : 3);
+            }
           }
           this.pulses.splice(i, 1);
         }

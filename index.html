@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Geode Interferometer — Phase III: Wave System</title>
+  <title>Geode Interferometer — Phase IV: Wave Splitters</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -14,7 +14,7 @@
         <span class="brand-gem" aria-hidden="true"></span>
         <div>
           <h1 class="brand-title">Geode Interferometer</h1>
-          <p class="brand-subtitle">Phase III · <span id="chamber-name">Resonance Entry</span></p>
+          <p class="brand-subtitle">Phase IV · <span id="chamber-name">Resonance Entry</span></p>
         </div>
       </div>
 
@@ -22,6 +22,7 @@
         <button class="hud-btn chamber-btn active" data-chamber="0" title="Chamber I: Resonance Entry">I</button>
         <button class="hud-btn chamber-btn" data-chamber="1" title="Chamber II: Twin Fault">II</button>
         <button class="hud-btn chamber-btn" data-chamber="2" title="Chamber III: Heart of the Geode">III</button>
+        <button class="hud-btn chamber-btn" data-chamber="3" title="Chamber IV: Prism Fork">IV</button>
       </div>
 
       <section class="metrics-strip" aria-label="Arena telemetry">
@@ -32,6 +33,10 @@
         <div class="metric-chip">
           <span class="metric-label">Barriers</span>
           <span class="metric-value metric-amber" id="metric-barriers">0</span>
+        </div>
+        <div class="metric-chip">
+          <span class="metric-label">Splitters</span>
+          <span class="metric-value metric-violet" id="metric-splitters">0</span>
         </div>
         <div class="metric-chip">
           <span class="metric-label">Waves</span>
@@ -85,8 +90,8 @@
         <div class="panel-section key-hints">
           <span><kbd>Click</kbd> Rotate +45°</span>
           <span><kbd>R-Click</kbd> Rotate −45°</span>
+          <span><kbd>F</kbd> Split Mode</span>
           <span><kbd>Space</kbd> Emit Wave</span>
-          <span><kbd>G</kbd> Toggle Grid</span>
           <span><kbd>R</kbd> Reset</span>
         </div>
       </aside>
@@ -123,10 +128,16 @@
           <span class="btn-glyph">⟳</span> Rotate
         </button>
         <button class="hud-btn" data-mode="place" id="btn-mode-place" title="Place a resonator prism on an empty socket (2)">
-          <span class="btn-glyph">◇</span> Place Prism
+          <span class="btn-glyph">◇</span> Prism
         </button>
-        <button class="hud-btn" data-mode="remove" id="btn-mode-remove" title="Reclaim a placed prism shard (3)">
+        <button class="hud-btn splitter-mode-btn" data-mode="placeSplitter" id="btn-mode-splitter" title="Place a special dual-path Wave Splitter on an empty socket (4)">
+          <span class="btn-glyph">⑂</span> Splitter
+        </button>
+        <button class="hud-btn" data-mode="remove" id="btn-mode-remove" title="Reclaim a placed node shard (3)">
           <span class="btn-glyph">×</span> Reclaim
+        </button>
+        <button class="hud-btn" id="btn-split-mode" title="Cycle selected Wave Splitter pattern: V-Fork / T-Split / Wide Y (F)">
+          Split: V-Fork
         </button>
       </div>
 

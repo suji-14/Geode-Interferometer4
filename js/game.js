@@ -19,6 +19,7 @@
   const elChamberName = document.getElementById('chamber-name');
   const elNodesCount = document.getElementById('metric-nodes');
   const elBarriersCount = document.getElementById('metric-barriers');
+  const elSplittersCount = document.getElementById('metric-splitters');
   const elWavesCount = document.getElementById('metric-waves');
   const elLinks = document.getElementById('metric-links');
   const elResonance = document.getElementById('metric-resonance');
@@ -35,6 +36,7 @@
   const elBtnLegend = document.getElementById('btn-legend');
   const elBtnPulse = document.getElementById('btn-pulse');
   const elBtnSpeed = document.getElementById('btn-speed');
+  const elBtnSplitMode = document.getElementById('btn-split-mode');
   const elBtnAudio = document.getElementById('btn-audio');
   const elBtnNext = document.getElementById('btn-next-chamber');
   const elBtnDismiss = document.getElementById('btn-dismiss-banner');
@@ -158,7 +160,7 @@
   }
 
   function updateCursor() {
-    if (state.mode === 'place' && state.hoverSocketIdx >= 0 && state.shards > 0) {
+    if ((state.mode === 'place' || state.mode === 'placeSplitter') && state.hoverSocketIdx >= 0 && state.shards > 0) {
       canvas.style.cursor = 'copy';
     } else if (state.hoverId) {
       const n = state.nodes.find((x) => x.id === state.hoverId);
@@ -331,13 +333,15 @@
             phase: ray.phase + 0.8,
           });
         } else if (target.type === 'splitter') {
-          const outColor = U.mixHexToHex(ray.color, target.color, 0.35);
+          const splitCfg = U.getSplitConfig(target.splitMode);
+          const branchColorA = U.mixHexToHex(ray.color, COLOR_MAP.cyan, 0.45);
+          const branchColorB = U.mixHexToHex(ray.color, COLOR_MAP.violet, 0.55);
           queue.push({
             ox: target.x,
             oy: target.y,
-            angle: target.angle - 45,
-            color: outColor,
-            power: Math.max(0.85, ray.power * 0.92),
+            angle: target.angle - splitCfg.spread,
+            color: branchColorA,
+            power: Math.max(0.88, ray.power * 0.94),
             ignoreId: target.id,
             depth: ray.depth + 1,
             phase: ray.phase + 0.5,
@@ -345,9 +349,9 @@
           queue.push({
             ox: target.x,
             oy: target.y,
-            angle: target.angle + 45,
-            color: outColor,
-            power: Math.max(0.85, ray.power * 0.92),
+            angle: target.angle + splitCfg.spread,
+            color: branchColorB,
+            power: Math.max(0.88, ray.power * 0.94),
             ignoreId: target.id,
             depth: ray.depth + 1,
             phase: ray.phase + 2.1,
@@ -426,36 +430,54 @@
 
   function syncHud() {
     const waveStats = waveSystem.getStats();
+    const activeSplitters = state.nodes.filter((n) => n.type === 'splitter' && n.energized).length;
+    const totalSplitters = state.nodes.filter((n) => n.type === 'splitter').length;
     elNodesCount.textContent = String(state.nodes.length);
     elBarriersCount.textContent = String(state.chamber.barriers.length);
+    elSplittersCount.textContent = `${activeSplitters}/${totalSplitters}`;
     elWavesCount.textContent = String(waveStats.totalEntities);
     elLinks.textContent = `${state.connectedCollectors} / ${state.totalCollectors}`;
     elResonance.textContent = `${Math.round(state.resonanceRatio * 100)}%`;
     elShards.textContent = String(state.shards);
 
     const activeNodeId = state.hoverId || state.selectedId;
-    if (activeNodeId) {
-      const node = state.nodes.find((n) => n.id === activeNodeId);
-      if (node) {
-        elInspectorCard.classList.add('active');
-        elInspectorDot.style.background = node.color;
-        elInspectorDot.style.color = node.color;
-        elInspectorTitle.textContent = node.label;
-        if (node.type === 'collector') {
-          elInspectorHint.textContent = node.energized
-            ? 'Core energized and locked into chamber resonance.'
-            : 'Route a wave beam around barriers to activate this geode.';
-          elInspectorMeta.textContent = `ROLE: COLLECTOR · ${node.energized ? 'LOCKED' : 'IDLE'}`;
-        } else if (state.mode === 'remove' && !node.fixed) {
-          elInspectorHint.textContent = 'Click to reclaim this placed prism (+1 shard).';
-          elInspectorMeta.textContent = `ANGLE: ${Math.round(node.angle)}° · REMOVABLE`;
-        } else {
-          elInspectorHint.textContent = 'Click to rotate +45°, Right-Click or Q/E to counter-rotate.';
-          const deg = Math.round(U.normAngle(U.degToRad(node.angle)) * (180 / Math.PI));
-          elInspectorMeta.textContent = `ROLE: ${node.type.toUpperCase()} · ${deg}°`;
-        }
-        return;
+    const activeNode = activeNodeId ? state.nodes.find((n) => n.id === activeNodeId) : null;
+    if (activeNode && activeNode.type === 'splitter') {
+      const cfg = U.getSplitConfig(activeNode.splitMode);
+      elBtnSplitMode.disabled = false;
+      elBtnSplitMode.textContent = `Split: ${cfg.label}`;
+      elBtnSplitMode.classList.add('active');
+    } else {
+      elBtnSplitMode.disabled = true;
+      elBtnSplitMode.textContent = 'Split: Mode';
+      elBtnSplitMode.classList.remove('active');
+    }
+
+    if (activeNode) {
+      const node = activeNode;
+      elInspectorCard.classList.add('active');
+      elInspectorDot.style.background = node.color;
+      elInspectorDot.style.color = node.color;
+      elInspectorTitle.textContent = node.label;
+      if (node.type === 'collector') {
+        elInspectorHint.textContent = node.energized
+          ? 'Core energized and locked into chamber resonance.'
+          : 'Route a wave beam around barriers to activate this geode.';
+        elInspectorMeta.textContent = `ROLE: COLLECTOR · ${node.energized ? 'LOCKED' : 'IDLE'}`;
+      } else if (state.mode === 'remove' && !node.fixed) {
+        elInspectorHint.textContent = 'Click to reclaim this placed node (+1 shard).';
+        elInspectorMeta.textContent = `ANGLE: ${Math.round(node.angle)}° · REMOVABLE`;
+      } else if (node.type === 'splitter') {
+        const cfg = U.getSplitConfig(node.splitMode);
+        const deg = Math.round(U.normAngle(U.degToRad(node.angle)) * (180 / Math.PI));
+        elInspectorHint.textContent = 'Divides incoming wave into cyan + violet paths. Press F to switch pattern.';
+        elInspectorMeta.textContent = `${cfg.label.toUpperCase()} (±${cfg.spread}°) · ${deg}°`;
+      } else {
+        elInspectorHint.textContent = 'Click to rotate +45°, Right-Click or Q/E to counter-rotate.';
+        const deg = Math.round(U.normAngle(U.degToRad(node.angle)) * (180 / Math.PI));
+        elInspectorMeta.textContent = `ROLE: ${node.type.toUpperCase()} · ${deg}°`;
       }
+      return;
     }
 
     if (state.hoverBarrierId) {
@@ -477,15 +499,18 @@
 
     if (state.hoverSocketIdx >= 0) {
       elInspectorCard.classList.add('active');
-      elInspectorDot.style.background = COLOR_MAP.cyan;
-      elInspectorDot.style.color = COLOR_MAP.cyan;
+      const isSplitPlace = state.mode === 'placeSplitter';
+      elInspectorDot.style.background = isSplitPlace ? COLOR_MAP.violet : COLOR_MAP.cyan;
+      elInspectorDot.style.color = isSplitPlace ? COLOR_MAP.violet : COLOR_MAP.cyan;
       elInspectorTitle.textContent = 'Empty Rune Socket';
       elInspectorHint.textContent =
-        state.mode === 'place'
+        state.mode === 'place' || isSplitPlace
           ? state.shards > 0
-            ? 'Click to place a rotatable Quartz Deflector (-1 shard).'
-            : 'No prism shards left. Reclaim a placed prism first.'
-          : 'Switch to Place Prism mode (2) to mount a new crystal node here.';
+            ? isSplitPlace
+              ? 'Click to mount a dual-path Wave Splitter (-1 shard).'
+              : 'Click to place a rotatable Quartz Deflector (-1 shard).'
+            : 'No prism shards left. Reclaim a placed node first.'
+          : 'Choose Prism (2) or Splitter (4) to place a new crystal node here.';
       elInspectorMeta.textContent = `SHARDS AVAILABLE: ${state.shards}`;
       return;
     }
@@ -521,31 +546,41 @@
     recomputeBeams(false);
   }
 
-  function placePrismAtSocket(socketIdx) {
+  function cycleSplitterMode(node) {
+    if (!node || node.type !== 'splitter') return;
+    node.splitMode = U.nextSplitMode(node.splitMode);
+    audio.playSplitMode();
+    renderer.spawnSparks(node.x, node.y, COLOR_MAP.violet, 10);
+    recomputeBeams(false);
+  }
+
+  function placeNodeAtSocket(socketIdx, kind = 'deflector') {
     const socket = state.sockets[socketIdx];
     if (!socket || socket.occupiedBy || state.shards <= 0) return;
 
-    const id = `p${state.nextPlacedUid++}`;
-    const prism = {
+    const isSplitter = kind === 'splitter';
+    const id = `${isSplitter ? 'ps' : 'p'}${state.nextPlacedUid++}`;
+    const node = {
       id,
-      type: 'deflector',
+      type: isSplitter ? 'splitter' : 'deflector',
+      splitMode: isSplitter ? 'fork90' : undefined,
       x: socket.x,
       y: socket.y,
       angle: 0,
       visualAngle: 0,
-      color: COLOR_MAP.cyan,
+      color: isSplitter ? COLOR_MAP.violet : COLOR_MAP.cyan,
       fixed: false,
       placed: true,
       energized: false,
       hitPower: 0,
-      label: 'Placed Quartz Prism',
+      label: isSplitter ? 'Placed Wave Splitter' : 'Placed Quartz Prism',
     };
     socket.occupiedBy = id;
-    state.nodes.push(prism);
+    state.nodes.push(node);
     state.shards -= 1;
     state.selectedId = id;
     audio.playPlace();
-    renderer.spawnSparks(prism.x, prism.y, COLOR_MAP.cyan, 16);
+    renderer.spawnSparks(node.x, node.y, node.color, 18);
     recomputeBeams(false);
     updateCursor();
   }
@@ -630,9 +665,9 @@
       return;
     }
 
-    if (state.mode === 'place') {
+    if (state.mode === 'place' || state.mode === 'placeSplitter') {
       if (hit && hit.type === 'socket') {
-        placePrismAtSocket(hit.index);
+        placeNodeAtSocket(hit.index, state.mode === 'placeSplitter' ? 'splitter' : 'deflector');
         return;
       }
       if (hit && hit.type === 'node') {
@@ -680,6 +715,12 @@
     if (k === '1') return setMode('rotate');
     if (k === '2') return setMode('place');
     if (k === '3') return setMode('remove');
+    if (k === '4') return setMode('placeSplitter');
+    if (k === 'f') {
+      const targetId = state.selectedId || state.hoverId;
+      const node = targetId ? state.nodes.find((n) => n.id === targetId) : null;
+      return cycleSplitterMode(node);
+    }
     if (k === 'g') return toggleGrid();
     if (k === 'c') return toggleChannels();
     if (k === 'l') return toggleLegend();
@@ -721,6 +762,11 @@
   elBtnLegend.addEventListener('click', toggleLegend);
   elBtnPulse.addEventListener('click', emitWaveSurge);
   elBtnSpeed.addEventListener('click', cycleWaveSpeed);
+  elBtnSplitMode.addEventListener('click', () => {
+    const targetId = state.selectedId || state.hoverId;
+    const node = targetId ? state.nodes.find((n) => n.id === targetId) : null;
+    cycleSplitterMode(node);
+  });
   document.getElementById('btn-reset').addEventListener('click', () => loadChamber(state.chamberIndex));
   elBtnAudio.addEventListener('click', () => {
     const on = audio.toggle();
