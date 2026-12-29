@@ -1,6 +1,11 @@
-# Geode Interferometer — Phase XI: Resonant Crystal Shards
+# Geode Interferometer — Phase XII: Crystal Collision
 
 A 2D strategy/puzzle game environment built with **HTML5 Canvas**, **CSS3**, and vanilla **JavaScript** (zero build tools or external dependencies).
+
+## Phase XII Highlights (Crystal Collision & Placement Safety)
+- **Crystal Collision Rules (`js/shards.js`, `js/game.js`)**: Wave Splitters and player-controlled prisms physically collide with dangerous **Resonant Crystal Shards** and cannot be placed or shifted onto occupied or hazard-locked Crystal Nodes.
+- **Dangerous Node Lock Indicators**: Crystal Nodes overlapping a dangerous Resonant Crystal Shard render with a crimson lock frame (`✕` + `LOCK`) and `not-allowed` cursor, rejecting invalid placement or `WASD`/drag shifts with a collision spark and audio clink.
+- **Live Drag Collision Feedback**: Dragging a Wave Splitter over a dangerous Crystal Shard displays a crimson `COLLISION · BLOCKED` ring and prevents dropping onto the hazard.
 
 ## Phase XI Highlights (Dangerous Resonant Crystal Shards)
 - **Dedicated `ShardSystem` Engine** (`js/shards.js`): Adds unstable **Resonant Crystal Shards** inside the playing area with rotating interference auras (`auraRadius`).

@@ -996,22 +996,25 @@
       ctx.restore();
     }
 
-    drawSockets(ctx, sockets, mode, hoverSocketIdx, time, moveHighlightActive, snapSocketIdx) {
+    drawSockets(ctx, sockets, mode, hoverSocketIdx, time, moveHighlightActive, snapSocketIdx, shardSystem) {
       for (let i = 0; i < sockets.length; i++) {
         const s = sockets[i];
         if (s.occupiedBy) continue;
         const hovered = i === hoverSocketIdx || i === snapSocketIdx;
+        const isDangerous = Boolean(shardSystem && shardSystem.isNodeDangerous(s));
         const pulse = 0.55 + 0.45 * Math.sin(time * 3.4 + i * 0.7);
         const activePlace = mode === 'place' || mode === 'placeSplitter';
         const activeMove = moveHighlightActive;
         const affinityHex = (s.affinity && COLOR_MAP[s.affinity]) || COLOR_MAP.cyan;
-        const socketColor = activeMove
-          ? COLOR_MAP.emerald
-          : mode === 'placeSplitter'
-            ? COLOR_MAP.violet
-            : activePlace
-              ? COLOR_MAP.cyan
-              : affinityHex;
+        const socketColor = isDangerous
+          ? '#ff3b5c'
+          : activeMove
+            ? COLOR_MAP.emerald
+            : mode === 'placeSplitter'
+              ? COLOR_MAP.violet
+              : activePlace
+                ? COLOR_MAP.cyan
+                : affinityHex;
 
         ctx.save();
         ctx.translate(s.x, s.y);
@@ -1029,8 +1032,8 @@
         ctx.fill();
         ctx.restore();
 
-        // Pulsing magnetic halo when a Wave Splitter is ready to shift here
-        if (activeMove) {
+        // Pulsing magnetic halo when a Wave Splitter is ready to shift here (never on dangerous nodes)
+        if (activeMove && !isDangerous) {
           ctx.beginPath();
           ctx.arc(0, 0, hovered ? 32 : 25 + pulse * 4, 0, Math.PI * 2);
           ctx.strokeStyle = U.rgba(COLOR_MAP.emerald, hovered ? 0.92 : 0.26 + 0.22 * pulse);
@@ -1049,18 +1052,31 @@
           else ctx.lineTo(hx, hy);
         }
         ctx.closePath();
-        ctx.fillStyle = activePlace || activeMove
-          ? U.rgba(socketColor, hovered ? 0.24 : 0.1 * pulse)
-          : 'rgba(10, 18, 36, 0.56)';
+        ctx.fillStyle = isDangerous
+          ? 'rgba(42, 8, 22, 0.72)'
+          : activePlace || activeMove
+            ? U.rgba(socketColor, hovered ? 0.24 : 0.1 * pulse)
+            : 'rgba(10, 18, 36, 0.56)';
         ctx.fill();
         ctx.lineWidth = hovered ? 2.1 : 1.3;
-        ctx.strokeStyle = activePlace || activeMove
-          ? U.rgba(socketColor, hovered ? 0.98 : 0.56 + 0.24 * pulse)
-          : U.rgba(affinityHex, hovered ? 0.78 : 0.34 + 0.12 * pulse);
+        ctx.strokeStyle = isDangerous
+          ? U.rgba('#ff3b5c', hovered ? 0.96 : 0.65)
+          : activePlace || activeMove
+            ? U.rgba(socketColor, hovered ? 0.98 : 0.56 + 0.24 * pulse)
+            : U.rgba(affinityHex, hovered ? 0.78 : 0.34 + 0.12 * pulse);
         ctx.stroke();
 
-        // Inner faceted quartz crystal core inside the anchor pad
-        if (mode === 'placeSplitter') {
+        // Inner glyph
+        if (isDangerous) {
+          ctx.beginPath();
+          ctx.moveTo(-6, -6);
+          ctx.lineTo(6, 6);
+          ctx.moveTo(6, -6);
+          ctx.lineTo(-6, 6);
+          ctx.strokeStyle = U.rgba('#ff7aa0', hovered ? 0.98 : 0.75);
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        } else if (mode === 'placeSplitter') {
           ctx.beginPath();
           ctx.moveTo(-7, 0);
           ctx.lineTo(0, 0);
@@ -1093,13 +1109,13 @@
           ctx.stroke();
         }
 
-        // Subtle Crystal Node ID badge (N1..N10) when hovered or placing/shifting
+        // Subtle Crystal Node ID badge (N1..N10)
         if (s.id && (hovered || activePlace || activeMove)) {
           ctx.font = '600 8.5px "Cascadia Code", ui-monospace, monospace';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          ctx.fillStyle = U.rgba('#d8f4ff', hovered ? 0.95 : 0.58);
-          ctx.fillText(s.id, 0, 27);
+          ctx.fillStyle = isDangerous ? 'rgba(255, 140, 170, 0.95)' : U.rgba('#d8f4ff', hovered ? 0.95 : 0.58);
+          ctx.fillText(isDangerous ? `${s.id} · LOCK` : s.id, 0, 27);
         }
 
         ctx.restore();
@@ -1114,6 +1130,7 @@
       const tx = dragState.snapTarget ? dragState.snapTarget.x : dragState.worldX;
       const ty = dragState.snapTarget ? dragState.snapTarget.y : dragState.worldY;
       const valid = Boolean(dragState.snapTarget);
+      const colliding = Boolean(dragState.collidingShard);
 
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
@@ -1124,35 +1141,43 @@
       ctx.lineTo(tx, ty);
       ctx.setLineDash([7, 7]);
       ctx.lineDashOffset = -time * 36;
-      ctx.lineWidth = valid ? 2.6 : 1.6;
-      ctx.strokeStyle = U.rgba(valid ? COLOR_MAP.emerald : COLOR_MAP.violet, valid ? 0.88 : 0.55);
+      ctx.lineWidth = valid || colliding ? 2.6 : 1.6;
+      ctx.strokeStyle = U.rgba(colliding ? '#ff3b5c' : valid ? COLOR_MAP.emerald : COLOR_MAP.violet, valid || colliding ? 0.92 : 0.55);
       ctx.stroke();
       ctx.setLineDash([]);
 
       // Ghost preview of the Wave Splitter at cursor/snapped destination
       ctx.translate(tx, ty);
       ctx.beginPath();
-      ctx.arc(0, 0, valid ? 28 : 22, 0, Math.PI * 2);
-      ctx.fillStyle = U.rgba(valid ? COLOR_MAP.emerald : COLOR_MAP.violet, 0.16);
+      ctx.arc(0, 0, valid || colliding ? 28 : 22, 0, Math.PI * 2);
+      ctx.fillStyle = U.rgba(colliding ? '#ff3b5c' : valid ? COLOR_MAP.emerald : COLOR_MAP.violet, 0.16);
       ctx.fill();
       ctx.lineWidth = 2;
-      ctx.strokeStyle = U.rgba(valid ? COLOR_MAP.emerald : COLOR_MAP.violet, 0.85);
+      ctx.strokeStyle = U.rgba(colliding ? '#ff3b5c' : valid ? COLOR_MAP.emerald : COLOR_MAP.violet, 0.88);
       ctx.stroke();
 
-      const splitCfg = U.getSplitConfig(node.splitMode);
-      const rad = U.degToRad(node.angle);
-      const spread = U.degToRad(splitCfg.spread);
-      ctx.rotate(rad);
-      for (const sAng of [-spread, spread]) {
-        ctx.save();
-        ctx.rotate(sAng);
-        ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.lineTo(24, 0);
-        ctx.strokeStyle = U.rgba(sAng < 0 ? COLOR_MAP.cyan : COLOR_MAP.violet, 0.9);
-        ctx.lineWidth = 2.4;
-        ctx.stroke();
-        ctx.restore();
+      if (colliding) {
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.font = '700 8.5px "Cascadia Code", ui-monospace, monospace';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#ff7aa0';
+        ctx.fillText('COLLISION · BLOCKED', 0, -34);
+      } else {
+        const splitCfg = U.getSplitConfig(node.splitMode);
+        const rad = U.degToRad(node.angle);
+        const spread = U.degToRad(splitCfg.spread);
+        ctx.rotate(rad);
+        for (const sAng of [-spread, spread]) {
+          ctx.save();
+          ctx.rotate(sAng);
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(24, 0);
+          ctx.strokeStyle = U.rgba(sAng < 0 ? COLOR_MAP.cyan : COLOR_MAP.violet, 0.9);
+          ctx.lineWidth = 2.4;
+          ctx.stroke();
+          ctx.restore();
+        }
       }
       ctx.restore();
     }
@@ -1503,7 +1528,7 @@
       const selectedNode = selectedId ? nodes.find((n) => n.id === selectedId) : null;
       const moveHighlightActive = Boolean((dragState && dragState.active) || (mode === 'move' && selectedNode && selectedNode.type === 'splitter'));
       const snapSocketIdx = dragState && dragState.active && dragState.snapTarget && dragState.snapTarget.kind === 'socket' ? dragState.snapTarget.index : -1;
-      this.drawSockets(ctx, sockets, mode, hoverSocketIdx, time, moveHighlightActive, snapSocketIdx);
+      this.drawSockets(ctx, sockets, mode, hoverSocketIdx, time, moveHighlightActive, snapSocketIdx, shardSystem);
 
       // 6. Live interferometer beams & crossing interference rings
       this.drawBeams(ctx, beamSegments, interferences, time);

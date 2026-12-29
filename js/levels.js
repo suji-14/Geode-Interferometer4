@@ -736,8 +736,8 @@
         { id: 'N6', x: 720, y: 605, affinity: 'violet' },
         { id: 'N7', x: 885, y: 120, affinity: 'amber' },
         { id: 'N8', x: 885, y: 600, affinity: 'amber' },
-        { id: 'N9', x: 885, y: 280, affinity: 'cyan' },
-        { id: 'N10', x: 885, y: 440, affinity: 'rose' },
+        { id: 'N9', x: 720, y: 200, affinity: 'rose', hazardBlocked: true },
+        { id: 'N10', x: 720, y: 520, affinity: 'rose', hazardBlocked: true },
       ],
     },
   ];

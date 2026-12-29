@@ -167,6 +167,10 @@
         this.playChime(246.94, 0.08, 0.24);
       }
     }
+
+    playCollisionBlocked() {
+      this.playChime(164.81, 0.16, 0.22);
+    }
   }
 
   global.CrystalAudio = CrystalAudio;

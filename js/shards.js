@@ -97,6 +97,35 @@
       return null;
     }
 
+    /**
+     * Check if a world position (x, y) collides with any dangerous Resonant Crystal Shard
+     * or falls inside its core hazard exclusion zone.
+     */
+    checkCrystalCollision(x, y, clearance = 28) {
+      for (const s of this.shards) {
+        if (s.stabilized) continue;
+        const d = U.dist(x, y, s.x, s.y);
+        if (d <= s.coreRadius + clearance) {
+          return {
+            collided: true,
+            shard: s,
+            distance: d,
+            reason: `Collides with ${s.label}`,
+          };
+        }
+      }
+      return null;
+    }
+
+    /**
+     * Evaluate whether a Crystal Node (socket) is unsafe/blocked for Wave Splitter placement.
+     */
+    isNodeDangerous(socket) {
+      if (!socket) return false;
+      if (socket.hazardBlocked) return true;
+      return Boolean(this.checkCrystalCollision(socket.x, socket.y, 30));
+    }
+
     getStats() {
       const total = this.shards.length;
       const stabilized = this.shards.filter((s) => s.stabilized).length;

@@ -110,6 +110,7 @@
       worldX: 0,
       worldY: 0,
       snapTarget: null,
+      collidingShard: null,
     },
   };
 
@@ -221,11 +222,13 @@
 
   function updateCursor() {
     if (state.dragState.active) {
-      canvas.style.cursor = 'grabbing';
+      canvas.style.cursor = state.dragState.collidingShard ? 'not-allowed' : 'grabbing';
     } else if ((state.mode === 'place' || state.mode === 'placeSplitter') && state.hoverSocketIdx >= 0 && state.shards > 0) {
-      canvas.style.cursor = 'copy';
+      const sock = state.sockets[state.hoverSocketIdx];
+      canvas.style.cursor = sock && shardSystem.isNodeDangerous(sock) ? 'not-allowed' : 'copy';
     } else if (state.mode === 'move' && state.hoverSocketIdx >= 0 && getSelectedSplitter()) {
-      canvas.style.cursor = 'move';
+      const sock = state.sockets[state.hoverSocketIdx];
+      canvas.style.cursor = sock && shardSystem.isNodeDangerous(sock) ? 'not-allowed' : 'move';
     } else if (state.hoverId) {
       const n = state.nodes.find((x) => x.id === state.hoverId);
       if (state.mode === 'remove' && n && !n.fixed) {
@@ -266,7 +269,7 @@
     let bestDist = 48;
     for (let i = 0; i < state.sockets.length; i++) {
       const s = state.sockets[i];
-      if (s.occupiedBy) continue;
+      if (s.occupiedBy || shardSystem.isNodeDangerous(s)) continue;
       const d = U.dist(wx, wy, s.x, s.y);
       if (d < bestDist) {
         bestDist = d;
@@ -295,6 +298,12 @@
   function moveSplitterToSocket(node, socketIdx) {
     const targetSocket = state.sockets[socketIdx];
     if (!node || node.type !== 'splitter' || !targetSocket || targetSocket.occupiedBy) return false;
+
+    if (shardSystem.isNodeDangerous(targetSocket)) {
+      renderer.spawnSparks(targetSocket.x, targetSocket.y, '#ff3b5c', 12);
+      audio.playCollisionBlocked();
+      return false;
+    }
 
     const oldX = node.x;
     const oldY = node.y;
@@ -346,7 +355,7 @@
     const candidates = [];
     for (let i = 0; i < state.sockets.length; i++) {
       const s = state.sockets[i];
-      if (s.occupiedBy) continue;
+      if (s.occupiedBy || shardSystem.isNodeDangerous(s)) continue;
       candidates.push({ kind: 'socket', index: i, x: s.x, y: s.y });
     }
     for (const n of state.nodes) {
@@ -875,14 +884,26 @@
 
     if (state.hoverSocketIdx >= 0) {
       const sock = state.sockets[state.hoverSocketIdx];
+      const isDangerous = Boolean(sock && shardSystem.isNodeDangerous(sock));
       elInspectorCard.classList.add('active');
       const isSplitPlace = state.mode === 'placeSplitter';
       const activeSplitter = getSelectedSplitter();
-      const canMoveHere = state.mode === 'move' && activeSplitter;
+      const canMoveHere = state.mode === 'move' && activeSplitter && !isDangerous;
       const affinityHex = (sock && sock.affinity && COLOR_MAP[sock.affinity]) || COLOR_MAP.cyan;
-      elInspectorDot.style.background = canMoveHere ? COLOR_MAP.emerald : isSplitPlace ? COLOR_MAP.violet : affinityHex;
+      elInspectorDot.style.background = isDangerous
+        ? '#ff3b5c'
+        : canMoveHere
+          ? COLOR_MAP.emerald
+          : isSplitPlace
+            ? COLOR_MAP.violet
+            : affinityHex;
       elInspectorDot.style.color = elInspectorDot.style.background;
       elInspectorTitle.textContent = sock && sock.id ? `Crystal Node ${sock.id}` : 'Crystal Node Anchor';
+      if (isDangerous) {
+        elInspectorHint.textContent = 'Blocked by dangerous Resonant Crystal Shard! Wave Splitters cannot be placed or shifted onto occupied hazard nodes.';
+        elInspectorMeta.textContent = 'CRYSTAL COLLISION · BLOCKED';
+        return;
+      }
       elInspectorHint.textContent = canMoveHere
         ? `Click to shift ${activeSplitter.label} to this Crystal Node.`
         : state.mode === 'place' || isSplitPlace
@@ -959,6 +980,12 @@
   function placeNodeAtSocket(socketIdx, kind = 'deflector') {
     const socket = state.sockets[socketIdx];
     if (!socket || socket.occupiedBy || state.shards <= 0) return;
+
+    if (shardSystem.isNodeDangerous(socket)) {
+      renderer.spawnSparks(socket.x, socket.y, '#ff3b5c', 12);
+      audio.playCollisionBlocked();
+      return;
+    }
 
     const isSplitter = kind === 'splitter';
     const id = `${isSplitter ? 'ps' : 'p'}${state.nextPlacedUid++}`;
@@ -1050,7 +1077,9 @@
     }
 
     if (state.dragState.active) {
-      state.dragState.snapTarget = findMoveSnapTarget(pt.x, pt.y, state.dragState.nodeId);
+      const col = shardSystem.checkCrystalCollision(pt.x, pt.y, 26);
+      state.dragState.collidingShard = col ? col.shard : null;
+      state.dragState.snapTarget = col ? null : findMoveSnapTarget(pt.x, pt.y, state.dragState.nodeId);
       state.hoverSocketIdx =
         state.dragState.snapTarget && state.dragState.snapTarget.kind === 'socket' ? state.dragState.snapTarget.index : -1;
       updateCursor();
@@ -1168,15 +1197,20 @@
     const wasDrag = state.dragState.active;
     const node = state.nodes.find((n) => n.id === state.dragState.nodeId);
     const snap = state.dragState.snapTarget;
+    const collided = state.dragState.collidingShard;
 
     state.dragState.active = false;
     state.dragState.pending = false;
     state.dragState.nodeId = null;
     state.dragState.snapTarget = null;
+    state.dragState.collidingShard = null;
 
     if (node) {
       if (wasDrag) {
-        if (snap && snap.kind === 'socket') {
+        if (collided) {
+          renderer.spawnSparks(collided.x, collided.y, '#ff3b5c', 12);
+          audio.playCollisionBlocked();
+        } else if (snap && snap.kind === 'socket') {
           moveSplitterToSocket(node, snap.index);
         } else if (snap && snap.kind === 'swap') {
           const other = state.nodes.find((n) => n.id === snap.nodeId);
