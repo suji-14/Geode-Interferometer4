@@ -1,6 +1,11 @@
-# Geode Interferometer — Phase XIII: Player Controls
+# Geode Interferometer — Phase XIV: Level 1 (Beginner)
 
 A 2D strategy/puzzle game environment built with **HTML5 Canvas**, **CSS3**, and vanilla **JavaScript** (zero build tools or external dependencies).
+
+## Phase XIV Highlights (Level 1 · Split & Cancel)
+- **Beginner-Friendly Starting Level (`L1`)**: Designed to teach players how to split waves and cancel destructive ripples with zero barriers and **no active crystal shards**.
+- **Two Wave Splitter Nodes (`s1`, `s2`)**: `s1` divides the starter beam into upper and lower paths; rotating or shifting `s2` splits the lower wave to cancel the incoming `R1` ripple and energize `c2`.
+- **Simple Wave Channels (`W1`–`W4`)**: Clean, readable conduits guiding players directly from the emitter to both target geodes.
 
 ## Phase XIII Highlights (Player Controls)
 - **Mouse Selection & Direct Node-to-Node Movement**:
