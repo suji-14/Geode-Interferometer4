@@ -1,6 +1,19 @@
-# Geode Interferometer — Phase XII: Crystal Collision
+# Geode Interferometer — Phase XIII: Player Controls
 
 A 2D strategy/puzzle game environment built with **HTML5 Canvas**, **CSS3**, and vanilla **JavaScript** (zero build tools or external dependencies).
+
+## Phase XIII Highlights (Player Controls)
+- **Mouse Selection & Direct Node-to-Node Movement**:
+  - **Click** any Wave Splitter to select it, then **click any open Crystal Node** to move it there immediately (works in both **Rotate** and **Move** modes, in addition to **Drag & Drop**).
+  - **Double-Click** a Wave Splitter to cycle its split pattern (`V-Fork` / `T-Split` / `Wide Y`), or **Double-Click** an emitter to flip its phase (`0°` / `180°`).
+- **Expanded Keyboard Actions**:
+  - **`Tab` / `Shift+Tab`**: Cycle forward/backward through Wave Splitters.
+  - **`W A S D` / `Shift + Arrows`**: Shift selected Wave Splitter between Crystal Nodes.
+  - **`Q / E` / `Left / Right`**: Rotate crystal `−45°` / `+45°`.
+  - **`F` / `P`**: Cycle split mode / flip emitter phase.
+  - **`X` / `Delete` / `Backspace`**: Reclaim selected placed prism or splitter (`+1 shard`).
+  - **`[` / `]`**: Switch to previous / next chamber.
+  - **`H` / `?`** (or **`Controls`** button): Open the in-game Mouse & Keyboard Reference modal (`Esc` to close).
 
 ## Phase XII Highlights (Crystal Collision & Placement Safety)
 - **Crystal Collision Rules (`js/shards.js`, `js/game.js`)**: Wave Splitters and player-controlled prisms physically collide with dangerous **Resonant Crystal Shards** and cannot be placed or shifted onto occupied or hazard-locked Crystal Nodes.

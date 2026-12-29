@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Geode Interferometer — Phase XII: Crystal Collision</title>
+  <title>Geode Interferometer — Phase XIII: Player Controls</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -14,7 +14,7 @@
         <span class="brand-gem" aria-hidden="true"></span>
         <div>
           <h1 class="brand-title">Geode Interferometer</h1>
-          <p class="brand-subtitle">Phase XII · <span id="chamber-name">Resonance Entry</span></p>
+          <p class="brand-subtitle">Phase XIII · <span id="chamber-name">Resonance Entry</span></p>
         </div>
       </div>
 
@@ -120,11 +120,11 @@
         </div>
 
         <div class="panel-section key-hints">
-          <span><kbd>P</kbd> Flip Wave Phase</span>
+          <span><kbd>Click</kbd> Select / Move</span>
           <span><kbd>Drag</kbd> Move Splitter</span>
-          <span><kbd>WASD</kbd> Move Node</span>
-          <span><kbd>F</kbd> Split Mode</span>
-          <span><kbd>Space</kbd> Emit Wave</span>
+          <span><kbd>WASD</kbd> Shift Node</span>
+          <span><kbd>Q</kbd>/<kbd>E</kbd> Rotate ±45°</span>
+          <span><kbd>H</kbd> All Controls</span>
         </div>
       </aside>
 
@@ -213,11 +213,51 @@
         <button class="hud-btn" id="btn-reset" title="Reset current chamber (R)">
           Reset
         </button>
+        <button class="hud-btn" id="btn-controls" title="View all mouse & keyboard controls (H)">
+          Controls
+        </button>
         <button class="hud-btn" id="btn-audio" title="Toggle harmonic audio (M)">
           Sound: Off
         </button>
       </div>
     </footer>
+
+    <!-- Player Controls Quick-Reference Overlay -->
+    <div id="controls-modal" class="controls-modal hidden" role="dialog" aria-modal="true" aria-labelledby="controls-title">
+      <div class="controls-card">
+        <div class="controls-header">
+          <div>
+            <span class="harmony-kicker">Player Controls</span>
+            <h2 id="controls-title">Mouse &amp; Keyboard Reference</h2>
+          </div>
+          <button class="hud-btn" id="btn-close-controls" title="Close (Esc / H)">✕</button>
+        </div>
+        <div class="controls-grid">
+          <div class="controls-col">
+            <h3>Mouse Controls</h3>
+            <ul>
+              <li><span>Select Wave Splitter</span><kbd>Click</kbd></li>
+              <li><span>Move Selected Splitter to Node</span><kbd>Click Node</kbd></li>
+              <li><span>Drag &amp; Drop / Swap Splitters</span><kbd>Drag</kbd></li>
+              <li><span>Rotate Crystal ±45°</span><kbd>Click / R-Click</kbd></li>
+              <li><span>Fine Rotate Selected / Hovered</span><kbd>Scroll</kbd></li>
+              <li><span>Cycle Splitter Mode</span><kbd>Double-Click</kbd></li>
+            </ul>
+          </div>
+          <div class="controls-col">
+            <h3>Keyboard Actions</h3>
+            <ul>
+              <li><span>Next / Prev Wave Splitter</span><kbd>Tab / Shift+Tab</kbd></li>
+              <li><span>Move Splitter Between Nodes</span><kbd>W A S D</kbd></li>
+              <li><span>Rotate Crystal −45° / +45°</span><kbd>Q / E · ← / →</kbd></li>
+              <li><span>Cycle Split Mode / Flip Phase</span><kbd>F / P</kbd></li>
+              <li><span>Reclaim Placed Node</span><kbd>X / Del</kbd></li>
+              <li><span>Emit Wave / Reset / Chambers</span><kbd>Space / R / [ ]</kbd></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 
   <script src="js/utils.js"></script>

@@ -48,6 +48,9 @@
   const elBtnTiming = document.getElementById('btn-timing');
   const elBtnSplitMode = document.getElementById('btn-split-mode');
   const elBtnPhase = document.getElementById('btn-phase');
+  const elBtnControls = document.getElementById('btn-controls');
+  const elControlsModal = document.getElementById('controls-modal');
+  const elBtnCloseControls = document.getElementById('btn-close-controls');
   const elBtnAudio = document.getElementById('btn-audio');
   const elBtnNext = document.getElementById('btn-next-chamber');
   const elBtnDismiss = document.getElementById('btn-dismiss-banner');
@@ -387,11 +390,18 @@
     }
   }
 
-  function cycleSelectedSplitter() {
+  function toggleControlsModal(forceState) {
+    const show = forceState !== undefined ? forceState : elControlsModal.classList.contains('hidden');
+    elControlsModal.classList.toggle('hidden', !show);
+    elBtnControls.classList.toggle('active', show);
+  }
+
+  function cycleSelectedSplitter(dir = 1) {
     const splitters = state.nodes.filter((n) => n.type === 'splitter');
     if (splitters.length === 0) return;
     const curIdx = splitters.findIndex((s) => s.id === state.selectedId);
-    const next = splitters[(curIdx + 1) % splitters.length];
+    const nextIdx = curIdx === -1 ? 0 : (curIdx + dir + splitters.length) % splitters.length;
+    const next = splitters[nextIdx];
     state.selectedId = next.id;
     renderer.spawnSparks(next.x, next.y, COLOR_MAP.violet, 6);
     syncHud();
@@ -1172,7 +1182,8 @@
       return;
     }
 
-    // Default Rotate mode: click rotates, drag on a Wave Splitter moves it!
+    // Default Rotate mode: click rotates, drag on a Wave Splitter moves it,
+    // and clicking an open safe Crystal Node moves the currently selected Wave Splitter!
     if (hit && hit.type === 'node') {
       state.selectedId = hit.node.id;
       if (hit.node.type === 'splitter') {
@@ -1182,12 +1193,34 @@
         state.dragState.startY = pt.y;
         state.dragState.worldX = pt.x;
         state.dragState.worldY = pt.y;
+        syncHud();
       } else {
         rotateNode(hit.node, evt.shiftKey ? -45 : 45);
+      }
+    } else if (hit && hit.type === 'socket') {
+      const activeSplitter = getSelectedSplitter();
+      if (activeSplitter) {
+        moveSplitterToSocket(activeSplitter, hit.index);
+      } else {
+        state.selectedId = null;
+        syncHud();
       }
     } else {
       state.selectedId = null;
       syncHud();
+    }
+  });
+
+  canvas.addEventListener('dblclick', (evt) => {
+    const pt = getPointerWorld(evt);
+    const hit = hitTest(pt.x, pt.y);
+    if (hit && hit.type === 'node') {
+      state.selectedId = hit.node.id;
+      if (hit.node.type === 'splitter') {
+        cycleSplitterMode(hit.node);
+      } else if (hit.node.type === 'emitter') {
+        flipNodePhase(hit.node);
+      }
     }
   });
 
@@ -1245,6 +1278,18 @@
   // Keyboard shortcuts
   window.addEventListener('keydown', (evt) => {
     const k = evt.key.toLowerCase();
+    if (k === 'escape') {
+      if (!elControlsModal.classList.contains('hidden')) {
+        return toggleControlsModal(false);
+      }
+      state.selectedId = null;
+      syncHud();
+      updateCursor();
+      return;
+    }
+    if (k === 'h' || evt.key === '?') return toggleControlsModal();
+    if (!elControlsModal.classList.contains('hidden')) return;
+
     if (k === '1') return setMode('rotate');
     if (k === '2') return setMode('place');
     if (k === '3') return setMode('remove');
@@ -1252,7 +1297,7 @@
     if (k === '5') return setMode('move');
     if (evt.code === 'Tab') {
       evt.preventDefault();
-      return cycleSelectedSplitter();
+      return cycleSelectedSplitter(evt.shiftKey ? -1 : 1);
     }
     if (k === 'w' || (evt.shiftKey && k === 'arrowup')) return moveSelectedSplitterByDirection(0, -1);
     if (k === 's' || (evt.shiftKey && k === 'arrowdown')) return moveSelectedSplitterByDirection(0, 1);
@@ -1268,6 +1313,14 @@
       const node = targetId ? state.nodes.find((n) => n.id === targetId) : null;
       return flipNodePhase(node);
     }
+    if (k === 'x' || evt.key === 'Delete' || evt.key === 'Backspace') {
+      const targetId = state.selectedId || state.hoverId;
+      const node = targetId ? state.nodes.find((n) => n.id === targetId) : null;
+      if (node && !node.fixed) return removeNode(node);
+      return;
+    }
+    if (evt.key === '[') return loadChamber(state.chamberIndex - 1);
+    if (evt.key === ']') return loadChamber(state.chamberIndex + 1);
     if (k === 'g') return toggleGrid();
     if (k === 'c') return toggleChannels();
     if (k === 'l') return toggleLegend();
@@ -1322,6 +1375,11 @@
     flipNodePhase(node);
   });
   document.getElementById('btn-reset').addEventListener('click', () => loadChamber(state.chamberIndex));
+  elBtnControls.addEventListener('click', () => toggleControlsModal());
+  elBtnCloseControls.addEventListener('click', () => toggleControlsModal(false));
+  elControlsModal.addEventListener('click', (evt) => {
+    if (evt.target === elControlsModal) toggleControlsModal(false);
+  });
   elBtnAudio.addEventListener('click', () => {
     const on = audio.toggle();
     elBtnAudio.textContent = on ? 'Sound: On' : 'Sound: Off';

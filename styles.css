@@ -560,6 +560,86 @@ kbd {
   box-shadow: 0 0 12px rgba(255, 92, 138, 0.3);
 }
 
+/* Player Controls Overlay */
+.controls-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(3, 5, 14, 0.72);
+  backdrop-filter: blur(8px);
+  padding: 16px;
+}
+
+.controls-modal.hidden {
+  display: none;
+}
+
+.controls-card {
+  width: min(640px, 100%);
+  padding: 18px 20px;
+  border-radius: 16px;
+  background: rgba(10, 16, 36, 0.96);
+  border: 1px solid rgba(88, 228, 255, 0.42);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.65), 0 0 30px rgba(56, 246, 255, 0.14);
+}
+
+.controls-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(130, 200, 255, 0.16);
+}
+
+.controls-header h2 {
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.controls-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.controls-col h3 {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.11em;
+  color: var(--cyan);
+  margin-bottom: 8px;
+}
+
+.controls-col ul {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.controls-col li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.75rem;
+  color: #cfe4fa;
+  padding: 4px 6px;
+  border-radius: 6px;
+  background: rgba(16, 25, 52, 0.55);
+}
+
+@media (max-width: 640px) {
+  .controls-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 .chamber-btn {
   min-width: 32px;
   justify-content: center;
